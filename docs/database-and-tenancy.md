@@ -12,12 +12,25 @@ The initial relational model is PostgreSQL + Prisma. Every store-owned record ca
 - `Order`, `OrderItem`, `DesignSelection`: order totals and immutable item/design snapshots.
 - `PriceRule`: store-scoped pricing configuration.
 
+## Database-enforced tenant relationship boundaries
+
+The Prisma schema now uses composite unique keys and composite foreign keys that include `storeId` for these relationships:
+
+- `CatalogItem` → `CatalogCategory`
+- `Order` → `Customer`
+- `OrderItem` → `Order` and optional `CatalogItem`
+- `DesignSelection` → `Order` and optional `CatalogItem`
+
+For these links, PostgreSQL can reject a relationship that points to a record belonging to another store, even if application code makes a mistake. This is an additional database-level boundary, not a replacement for authorization.
+
+Other tenant-owned relationships still require server-side validation and tenant-scoped query filters. In particular, membership checks and any future relations must not rely on client-provided identifiers.
+
 ## Required security rules before production
 
 1. Authenticate every private API request.
 2. Resolve the active store from a verified membership on the server.
-3. Include `storeId` in every tenant-owned read, update and delete filter.
-4. For relations between tenant-owned records, verify both records belong to the same store in the same transaction. Never trust a client-supplied foreign key.
+3. Include the server-resolved `storeId` in every tenant-owned read, update and delete filter.
+4. Never trust a client-supplied foreign key. Use the composite database constraints above where applicable; validate same-store ownership in the same transaction for relationships not covered by those constraints.
 5. Keep prices and totals server-calculated; ignore totals sent by the browser.
 6. Add automated cross-tenant access tests before enabling multiple stores.
 7. Consider PostgreSQL row-level security as defense in depth after the application authorization layer is implemented.
