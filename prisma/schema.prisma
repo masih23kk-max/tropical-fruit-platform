@@ -72,6 +72,7 @@ model User {
   updatedAt    DateTime        @updatedAt
   memberships  StoreMembership[]
   customerOrders Order[]       @relation("CustomerOrders")
+  customerProfiles Customer[]
 }
 
 model Store {
