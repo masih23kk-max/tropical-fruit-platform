@@ -122,6 +122,7 @@ model CatalogCategory {
   items     CatalogItem[]
 
   @@unique([storeId, name])
+  @@unique([storeId, id])
   @@index([storeId, isActive, sortOrder])
 }
 
@@ -143,7 +144,7 @@ model CatalogItem {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   store           Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  category        CatalogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  category        CatalogCategory? @relation(fields: [storeId, categoryId], references: [storeId, id], onDelete: Restrict)
   orderItems      OrderItem[]
   designSelections DesignSelection[]
 
@@ -186,6 +187,7 @@ model Customer {
   orders      Order[]
 
   @@unique([storeId, phone])
+  @@unique([storeId, id])
   @@index([storeId, createdAt])
 }
 
@@ -209,7 +211,7 @@ model Order {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
   store            Store          @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  customer         Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customer         Customer?      @relation(fields: [storeId, customerId], references: [storeId, id], onDelete: Restrict)
   user             User?          @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
   items            OrderItem[]
   designSelections DesignSelection[]
@@ -233,8 +235,8 @@ model OrderItem {
   unitPrice      Decimal     @db.Decimal(14, 2)
   lineTotal      Decimal     @db.Decimal(14, 2)
   snapshot       Json?
-  order          Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  catalogItem    CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  order          Order       @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
+  catalogItem    CatalogItem? @relation(fields: [storeId, catalogItemId], references: [storeId, id], onDelete: Restrict)
 
   @@index([storeId, orderId])
 }
@@ -253,8 +255,8 @@ model DesignSelection {
   lineTotal      Decimal     @db.Decimal(14, 2)
   placement      Json?
   snapshot       Json?
-  order          Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  catalogItem    CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  order          Order       @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
+  catalogItem    CatalogItem? @relation(fields: [storeId, catalogItemId], references: [storeId, id], onDelete: Restrict)
 
   @@index([storeId, orderId])
 }
