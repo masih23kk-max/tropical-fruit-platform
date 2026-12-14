@@ -11,7 +11,12 @@ function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
       password,
       salt,
       KEY_LENGTH,
-      { N: COST, r: BLOCK_SIZE, p: PARALLELIZATION, maxmem: 64 * 1024 * 1024 },
+      {
+        N: COST,
+        r: BLOCK_SIZE,
+        p: PARALLELIZATION,
+        maxmem: 64 * 1024 * 1024,
+      },
       (error, derivedKey) => {
         if (error) reject(error);
         else resolve(derivedKey);
