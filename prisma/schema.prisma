@@ -76,6 +76,16 @@ model User {
   sessions        Session[]
 }
 
+model AuthRateLimit {
+  id              String   @id @default(cuid())
+  keyHash         String   @unique
+  windowStartedAt DateTime @default(now())
+  attempts        Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@index([windowStartedAt])
+}
+
 model Session {
   id        String   @id @default(cuid())
   userId    String
