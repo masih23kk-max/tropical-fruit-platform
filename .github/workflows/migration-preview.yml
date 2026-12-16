@@ -1,0 +1,54 @@
+name: Migration Preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-and-verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tropical_fruit_platform
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tropical_fruit_platform"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Generate initial SQL migration from Prisma schema
+        run: |
+          mkdir -p prisma/migrations/0001_init
+          npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0001_init/migration.sql
+          test -s prisma/migrations/0001_init/migration.sql
+      - name: Apply generated SQL to PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_fruit_platform?schema=public
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/0001_init/migration.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) AS created_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';"
+      - name: Upload generated migration
+        uses: actions/upload-artifact@v4
+        with:
+          name: initial-prisma-migration
+          path: prisma/migrations/0001_init/migration.sql
+          if-no-files-found: error
+          retention-days: 7
