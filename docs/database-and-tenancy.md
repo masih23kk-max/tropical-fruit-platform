@@ -14,16 +14,28 @@ The initial relational model is PostgreSQL + Prisma. Every store-owned record ca
 
 ## Database-enforced tenant relationship boundaries
 
-The Prisma schema now uses composite unique keys and composite foreign keys that include `storeId` for these relationships:
+The Prisma schema uses composite unique keys and composite foreign keys that include `storeId` for these relationships:
 
 - `CatalogItem` → `CatalogCategory`
 - `Order` → `Customer`
 - `OrderItem` → `Order` and optional `CatalogItem`
 - `DesignSelection` → `Order` and optional `CatalogItem`
 
-For these links, PostgreSQL can reject a relationship that points to a record belonging to another store, even if application code makes a mistake. This is an additional database-level boundary, not a replacement for authorization.
+PostgreSQL rejects a relationship that points to a record belonging to another store, even if application code makes a mistake. This is an additional database-level boundary, not a replacement for authorization.
 
-Other tenant-owned relationships still require server-side validation and tenant-scoped query filters. In particular, membership checks and any future relations must not rely on client-provided identifiers.
+## Automated cross-tenant coverage
+
+The CI pipeline starts a disposable PostgreSQL 16 database, applies the checked-in migrations with `prisma migrate deploy`, builds and starts the Next.js application, then runs `tests/integration/tenant-isolation.mjs`.
+
+The integration test registers two independent store owners and verifies:
+
+- Each owner can access their own store but cannot resolve the other store.
+- The store selector, catalog API and orders API return only the authenticated owner's tenant data.
+- Guessing another tenant's order or catalog item ID cannot update it.
+- A catalog item cannot be attached to another store's category.
+- PostgreSQL composite foreign keys reject cross-store order-item and customer relationships.
+
+These tests are a security baseline; every new tenant-owned endpoint and relationship must add corresponding coverage.
 
 ## Required security rules before production
 
@@ -32,7 +44,7 @@ Other tenant-owned relationships still require server-side validation and tenant
 3. Include the server-resolved `storeId` in every tenant-owned read, update and delete filter.
 4. Never trust a client-supplied foreign key. Use the composite database constraints above where applicable; validate same-store ownership in the same transaction for relationships not covered by those constraints.
 5. Keep prices and totals server-calculated; ignore totals sent by the browser.
-6. Add automated cross-tenant access tests before enabling multiple stores.
+6. Keep cross-tenant authorization tests in CI as APIs and models expand.
 7. Consider PostgreSQL row-level security as defense in depth after the application authorization layer is implemented.
 
 ## First setup
@@ -41,6 +53,6 @@ Other tenant-owned relationships still require server-side validation and tenant
 2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
 3. Run `npm install`.
 4. Run `npm run db:generate`.
-5. Run `npm run db:migrate -- --name init`.
+5. Run `npm run db:deploy`.
 
-This schema is a foundation, not a production-ready authorization system. Authentication, migrations, seed data, tenant resolution, API validation and integration tests remain required.
+The schema and initial migration are checked in. This is a tested foundation, not a production-ready authorization system; payment, full ordering flows, rate-limit hardening, operational monitoring and further security review remain necessary.
