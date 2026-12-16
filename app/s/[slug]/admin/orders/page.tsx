@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowRight, RefreshCw, Search, ClipboardList } from "lucide-react";
@@ -32,7 +32,7 @@ export default function StoreOrdersPage() {
   const [error,setError] = useState("");
   const [busy,setBusy] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const [ordersResponse,contextResponse] = await Promise.all([
@@ -48,9 +48,9 @@ export default function StoreOrdersPage() {
     } catch(e) {
       setError(e instanceof Error ? e.message : "خطای نامشخص");
     } finally { setLoading(false); }
-  }
+  }, [slug]);
 
-  useEffect(() => { void load(); }, [slug]);
+  useEffect(() => { void load(); }, [load]);
 
   const visible = useMemo(() => orders.filter(order => {
     const q=query.trim().toLocaleLowerCase();
@@ -92,7 +92,7 @@ export default function StoreOrdersPage() {
             <div style={{fontSize:12,color:"#69766a",lineHeight:2}}>{order.items.map(item=>item.itemName+" × "+Number(item.quantity).toLocaleString("fa-IR")).join("، ") || "بدون ردیف کالا"}</div>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:10,paddingTop:10,borderTop:"1px solid #f0eee7"}}>
               <span style={{fontSize:11,color:"#8a9488"}}>{date(order.createdAt)}</span>
-              <select aria-label="وضعیت سفارش" value={order.status} disabled={role==="STORE_STAFF"||busy===order.id} onChange={e=>void changeStatus(order.id,e.target.value as OrderStatus)} style={{...selectStyle,opacity:role==="STORE_STAFF"?.65:1}}>
+              <select aria-label="وضعیت سفارش" value={order.status} disabled={role==="STORE_STAFF"||busy===order.id} onChange={e=>void changeStatus(order.id,e.target.value as OrderStatus)} style={{...selectStyle,opacity: role === "STORE_STAFF" ? 0.65 : 1}}>
                 {statusOptions.map(status=><option key={status} value={status}>{labels[status]}</option>)}
               </select>
             </div>
