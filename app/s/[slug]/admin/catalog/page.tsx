@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowRight, Plus, RefreshCw, Eye, EyeOff } from "lucide-react";
@@ -28,7 +28,7 @@ export default function StoreCatalogPage(){
   const [unit,setUnit]=useState("کیلوگرم");
   const [quantity,setQuantity]=useState("");
 
-  async function load(){
+  const load=useCallback(async()=>{
     setLoading(true);setError("");
     try{
       const [itemsResponse,contextResponse]=await Promise.all([
@@ -41,8 +41,8 @@ export default function StoreCatalogPage(){
       setItems(itemsData.items??[]);setRole(contextData.store?.role??"");
     }catch(e){setError(e instanceof Error?e.message:"خطای نامشخص");}
     finally{setLoading(false);}
-  }
-  useEffect(()=>{void load();},[slug]);
+  },[slug]);
+  useEffect(()=>{void load();},[load]);
 
   async function createItem(e:React.FormEvent){
     e.preventDefault();setError("");
