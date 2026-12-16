@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: migration-preview-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   generate-and-verify:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_fruit_platform?schema=public
     services:
       postgres:
         image: postgres:16
@@ -41,10 +47,10 @@ jobs:
           test -s prisma/migrations/0001_init/migration.sql
       - name: Apply generated SQL to PostgreSQL
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_fruit_platform?schema=public
+          PG_CONN: postgresql://postgres:postgres@localhost:5432/tropical_fruit_platform
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/0001_init/migration.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) AS created_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';"
+          psql "$PG_CONN" -v ON_ERROR_STOP=1 -f prisma/migrations/0001_init/migration.sql
+          psql "$PG_CONN" -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) AS created_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';"
       - name: Upload generated migration
         uses: actions/upload-artifact@v4
         with:
