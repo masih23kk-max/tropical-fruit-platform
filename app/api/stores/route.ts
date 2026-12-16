@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const storeRoles: UserRole[] = ["STORE_OWNER", "STORE_MANAGER", "STORE_STAFF"];
+const storeRoles: UserRole[] = ["STORE_OWNER", "STORE_MANAGER"];
 
 export async function GET() {
   const user = await getCurrentUser();
