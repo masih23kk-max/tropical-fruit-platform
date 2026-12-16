@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Package, ClipboardList, Store } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth/session";
 import { requireStoreRole } from "@/lib/auth/authorization";
 import styles from "@/app/admin/admin.module.css";
 
@@ -10,9 +9,6 @@ export const dynamic = "force-dynamic";
 
 export default async function StoreAdminPage({ params }: Props) {
   const { slug } = await params;
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-
   const access = await requireStoreRole(slug, ["STORE_OWNER", "STORE_MANAGER"]);
   if (!access.ok) {
     if (access.status === 404) notFound();
@@ -29,7 +25,7 @@ export default async function StoreAdminPage({ params }: Props) {
         </header>
         <div className={styles.content}>
           <div className={styles.welcome}>
-            <div><span>خوش آمدی، {user.displayName || "مدیر"}</span><h2>مدیریت {access.store.storeName}</h2><p>فروشگاه فعال و عضویت مدیریتی شما در سرور تأیید شد.</p></div>
+            <div><span>خوش آمدی، {access.user.displayName || "مدیر"}</span><h2>مدیریت {access.store.storeName}</h2><p>فروشگاه فعال و عضویت مدیریتی شما در سرور تأیید شد.</p></div>
           </div>
           <div className={styles.stats} style={{ gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))" }}>
             <article><span className={styles.statIcon + " " + styles.sGreen}><ClipboardList/></span><small>مدیریت سفارش‌ها</small><b>سفارش‌های فروشگاه</b><Link href={"/s/" + encodeURIComponent(slug) + "/admin/orders"}>باز کردن بخش سفارش‌ها ←</Link></article>
