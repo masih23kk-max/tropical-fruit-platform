@@ -12,7 +12,7 @@ type StoreEntry = {
   primaryColor: string;
   accentColor: string;
   currency: string;
-  role: "STORE_OWNER" | "STORE_MANAGER" | "STORE_STAFF";
+  role: "STORE_OWNER" | "STORE_MANAGER";
 };
 
 export default function AdminStoreSelector() {
@@ -48,7 +48,6 @@ export default function AdminStoreSelector() {
   const roleLabel: Record<StoreEntry["role"], string> = {
     STORE_OWNER: "مالک فروشگاه",
     STORE_MANAGER: "مدیر فروشگاه",
-    STORE_STAFF: "کارمند فروشگاه",
   };
 
   return (
