@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: migration-preview-${{ github.ref }}
@@ -44,13 +44,25 @@ jobs:
         run: |
           mkdir -p prisma/migrations/0001_init
           npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0001_init/migration.sql
+          printf 'provider = "postgresql"\n' > prisma/migrations/migration_lock.toml
           test -s prisma/migrations/0001_init/migration.sql
-      - name: Apply generated SQL to PostgreSQL
+      - name: Apply migration with Prisma Migrate
+        run: npx prisma migrate deploy
+      - name: Verify database tables
         env:
           PG_CONN: postgresql://postgres:postgres@localhost:5432/tropical_fruit_platform
         run: |
-          psql "$PG_CONN" -v ON_ERROR_STOP=1 -f prisma/migrations/0001_init/migration.sql
           psql "$PG_CONN" -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) AS created_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';"
+          psql "$PG_CONN" -v ON_ERROR_STOP=1 -c "SELECT migration_name, finished_at IS NOT NULL AS applied FROM _prisma_migrations ORDER BY started_at;"
+      - name: Commit verified initial migration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prisma/migrations/0001_init/migration.sql prisma/migrations/migration_lock.toml
+          if ! git diff --cached --quiet; then
+            git commit -m "Add verified initial Prisma migration"
+            git push origin HEAD:main
+          fi
       - name: Upload generated migration
         uses: actions/upload-artifact@v4
         with:
