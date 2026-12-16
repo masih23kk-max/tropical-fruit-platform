@@ -11,11 +11,10 @@ const viewers = ["STORE_OWNER", "STORE_MANAGER", "STORE_STAFF"] as const;
 export async function GET(_request: NextRequest, { params }: RouteContext) {
   const { slug } = await params;
   const authorization = await requireStoreRole(slug, viewers);
-
   if (!authorization.ok) {
     return NextResponse.json(
       { error: authorization.status === 401 ? "برای ادامه وارد حساب شوید." : "به این فروشگاه دسترسی ندارید." },
-      { status: authorization.status },
+      { status: authorization.status, headers: { "Cache-Control": "no-store" } },
     );
   }
 
@@ -23,29 +22,19 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
     where: { storeId: authorization.store.storeId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     select: {
-      id: true,
-      type: true,
-      name: true,
-      description: true,
-      imageUrl: true,
-      price: true,
-      unit: true,
-      availableQty: true,
-      isAvailable: true,
-      isActive: true,
-      sortOrder: true,
+      id: true, type: true, name: true, description: true, imageUrl: true,
+      price: true, unit: true, availableQty: true, isAvailable: true,
+      isActive: true, sortOrder: true,
       category: { select: { id: true, name: true } },
     },
   });
-
-  return NextResponse.json({ items });
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   if (!hasValidRequestOrigin(request)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
-
   const { slug } = await params;
   const authorization = await requireStoreRole(slug, managers);
   if (!authorization.ok) {
@@ -56,34 +45,25 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   let parsed: unknown;
-  try {
-    parsed = await request.json();
-  } catch {
-    return NextResponse.json({ error: "داده‌های ارسالی معتبر نیستند." }, { status: 400 });
-  }
+  try { parsed = await request.json(); }
+  catch { return NextResponse.json({ error: "داده‌های ارسالی معتبر نیستند." }, { status: 400 }); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return NextResponse.json({ error: "ساختار داده‌های ارسالی معتبر نیست." }, { status: 400 });
   }
   const body = parsed as Record<string, unknown>;
-
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const description = typeof body.description === "string" ? body.description.trim() : null;
   const unit = typeof body.unit === "string" ? body.unit.trim() : "piece";
   const type = body.type;
   const price = typeof body.price === "number" || typeof body.price === "string" ? Number(body.price) : NaN;
-  const availableQty = body.availableQty === null || body.availableQty === undefined
-    ? null
-    : Number(body.availableQty);
-  const categoryId = typeof body.categoryId === "string" && body.categoryId.trim()
-    ? body.categoryId.trim()
-    : null;
+  const availableQty = body.availableQty === null || body.availableQty === undefined ? null : Number(body.availableQty);
+  const categoryId = typeof body.categoryId === "string" && body.categoryId.trim() ? body.categoryId.trim() : null;
 
   if (
-    name.length < 2 || name.length > 120 ||
-    unit.length < 1 || unit.length > 24 ||
+    name.length < 2 || name.length > 120 || unit.length < 1 || unit.length > 24 ||
     typeof type !== "string" || !Object.values(CatalogItemType).includes(type as CatalogItemType) ||
     !Number.isFinite(price) || price < 0 || price > 1_000_000_000_000 ||
-    (availableQty !== null && (!Number.isFinite(availableQty) || availableQty < 0)) ||
+    (availableQty !== null && (!Number.isFinite(availableQty) || availableQty < 0 || availableQty > 1_000_000_000)) ||
     (description !== null && description.length > 2000)
   ) {
     return NextResponse.json({ error: "نام، نوع، قیمت یا مقدار قابل سفارش معتبر نیست." }, { status: 400 });
@@ -94,20 +74,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       where: { id: categoryId, storeId: authorization.store.storeId },
       select: { id: true },
     });
-    if (!category) {
-      return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر نیست." }, { status: 400 });
-    }
+    if (!category) return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر نیست." }, { status: 400 });
   }
 
   const item = await prisma.catalogItem.create({
     data: {
-      storeId: authorization.store.storeId,
-      categoryId,
-      type: type as CatalogItemType,
-      name,
-      description,
-      unit,
-      price: new Prisma.Decimal(price),
+      storeId: authorization.store.storeId, categoryId, type: type as CatalogItemType,
+      name, description, unit, price: new Prisma.Decimal(price),
       availableQty: availableQty === null ? null : new Prisma.Decimal(availableQty),
       isAvailable: availableQty === null || availableQty > 0,
     },
@@ -116,16 +89,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       unit: true, availableQty: true, isAvailable: true, isActive: true,
     },
   });
-
   return NextResponse.json({ item }, { status: 201 });
 }
-
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   if (!hasValidRequestOrigin(request)) {
     return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   }
-
   const { slug } = await params;
   const authorization = await requireStoreRole(slug, managers);
   if (!authorization.ok) {
@@ -136,20 +106,15 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   }
 
   let parsed: unknown;
-  try {
-    parsed = await request.json();
-  } catch {
-    return NextResponse.json({ error: "داده‌های ارسالی معتبر نیستند." }, { status: 400 });
-  }
+  try { parsed = await request.json(); }
+  catch { return NextResponse.json({ error: "داده‌های ارسالی معتبر نیستند." }, { status: 400 }); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return NextResponse.json({ error: "ساختار داده‌های ارسالی معتبر نیست." }, { status: 400 });
   }
 
   const body = parsed as Record<string, unknown>;
   const itemId = typeof body.id === "string" ? body.id : "";
-  if (!itemId) {
-    return NextResponse.json({ error: "شناسه محصول الزامی است." }, { status: 400 });
-  }
+  if (!itemId) return NextResponse.json({ error: "شناسه محصول الزامی است." }, { status: 400 });
 
   const data: Prisma.CatalogItemUpdateManyMutationInput = {};
   if (body.name !== undefined) {
@@ -178,11 +143,10 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     data.price = new Prisma.Decimal(price);
   }
   if (body.availableQty !== undefined) {
-    if (body.availableQty === null) {
-      data.availableQty = null;
-    } else {
+    if (body.availableQty === null) data.availableQty = null;
+    else {
       const quantity = Number(body.availableQty);
-      if (!Number.isFinite(quantity) || quantity < 0) {
+      if (!Number.isFinite(quantity) || quantity < 0 || quantity > 1_000_000_000) {
         return NextResponse.json({ error: "مقدار قابل سفارش معتبر نیست." }, { status: 400 });
       }
       data.availableQty = new Prisma.Decimal(quantity);
@@ -205,21 +169,35 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   }
 
   const storeId = authorization.store.storeId;
-  const updated = await prisma.catalogItem.updateMany({
-    where: { id: itemId, storeId },
-    data,
-  });
-  if (updated.count === 0) {
-    return NextResponse.json({ error: "محصول پیدا نشد." }, { status: 404 });
-  }
+  const item = await prisma.$transaction(async (tx) => {
+    const current = await tx.catalogItem.findFirst({
+      where: { id: itemId, storeId },
+      select: { id: true, availableQty: true, isAvailable: true },
+    });
+    if (!current) return null;
 
-  const item = await prisma.catalogItem.findFirst({
-    where: { id: itemId, storeId },
-    select: {
-      id: true, type: true, name: true, description: true, imageUrl: true,
-      price: true, unit: true, availableQty: true, isAvailable: true, isActive: true,
-      category: { select: { id: true, name: true } },
-    },
+    const nextQty = data.availableQty === undefined
+      ? current.availableQty
+      : data.availableQty === null
+        ? null
+        : data.availableQty instanceof Prisma.Decimal
+          ? data.availableQty
+          : current.availableQty;
+    const requestedAvailability = typeof data.isAvailable === "boolean" ? data.isAvailable : current.isAvailable;
+    // A finite zero quantity must never remain orderable, even if a stale UI sends true.
+    data.isAvailable = nextQty !== null && nextQty.lte(0) ? false : requestedAvailability;
+
+    await tx.catalogItem.updateMany({ where: { id: itemId, storeId }, data });
+    return tx.catalogItem.findFirst({
+      where: { id: itemId, storeId },
+      select: {
+        id: true, type: true, name: true, description: true, imageUrl: true,
+        price: true, unit: true, availableQty: true, isAvailable: true, isActive: true,
+        category: { select: { id: true, name: true } },
+      },
+    });
   });
+
+  if (!item) return NextResponse.json({ error: "محصول پیدا نشد." }, { status: 404 });
   return NextResponse.json({ item }, { headers: { "Cache-Control": "no-store" } });
 }
