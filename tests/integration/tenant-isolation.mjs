@@ -7,16 +7,16 @@ const baseUrl = process.env.TEST_BASE_URL ?? "http://localhost:3000";
 const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
 const slugA = `tenant-a-${suffix}`;
 const slugB = `tenant-b-${suffix}`;
-const phoneA = `+1555${suffix.slice(0, 7)}01`;
-const phoneB = `+1555${suffix.slice(0, 7)}02`;
+const emailA = `owner-a-${suffix}@example.test`;
+const emailB = `owner-b-${suffix}@example.test`;
 const password = "Integration-Test-Password-2026!";
 const originHeaders = { Origin: baseUrl, "Content-Type": "application/json" };
 
-async function register(storeName, storeSlug, displayName, phone) {
+async function register(storeName, storeSlug, displayName, email) {
   const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: "POST",
     headers: originHeaders,
-    body: JSON.stringify({ storeName, storeSlug, displayName, phone, password }),
+    body: JSON.stringify({ storeName, storeSlug, displayName, email, password }),
   });
   assert.equal(response.status, 201, `Registration failed: ${await response.text()}`);
   const setCookie = response.headers.get("set-cookie");
@@ -36,8 +36,8 @@ async function api(path, cookie, options = {}) {
 }
 
 async function main() {
-  const cookieA = await register("Tenant A", slugA, "Owner A", phoneA);
-  const cookieB = await register("Tenant B", slugB, "Owner B", phoneB);
+  const cookieA = await register("Tenant A", slugA, "Owner A", emailA);
+  const cookieB = await register("Tenant B", slugB, "Owner B", emailB);
 
   const [storeA, storeB] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { slug: slugA } }),
