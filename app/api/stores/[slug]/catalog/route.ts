@@ -55,12 +55,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     );
   }
 
-  let body: Record<string, unknown>;
+  let parsed: unknown;
   try {
-    body = await request.json() as Record<string, unknown>;
+    parsed = await request.json();
   } catch {
     return NextResponse.json({ error: "داده‌های ارسالی معتبر نیستند." }, { status: 400 });
   }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return NextResponse.json({ error: "ساختار داده‌های ارسالی معتبر نیست." }, { status: 400 });
+  }
+  const body = parsed as Record<string, unknown>;
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const description = typeof body.description === "string" ? body.description.trim() : null;
