@@ -1,0 +1,11 @@
+import React, { useMemo, useState } from "react";
+
+export type DataTableColumn<T> = { key: keyof T | string; title: string; render?: (row: T) => React.ReactNode; align?: "right" | "center" | "left" };
+export default function DataTable<T extends Record<string, unknown>>({ columns, rows, rowKey, pageSize = 8, emptyMessage = "اطلاعاتی برای نمایش نیست" }: { columns: DataTableColumn<T>[]; rows: T[]; rowKey: (row: T) => string; pageSize?: number; emptyMessage?: string }): React.ReactElement {
+ const [page,setPage]=useState(0); const safeSize=Math.max(1,Math.floor(pageSize)); const pages=Math.max(1,Math.ceil(rows.length/safeSize)); const current=Math.min(page,pages-1); const visible=useMemo(()=>rows.slice(current*safeSize,(current+1)*safeSize),[rows,current,safeSize]);
+ return <div dir="rtl" style={{fontFamily:"Tahoma,Arial,sans-serif",color:"#e9e5ff",background:"#1c1a2a",border:"1px solid #302c45",borderRadius:16,overflow:"hidden"}}>
+ <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:500}}><thead><tr>{columns.map(c=><th key={String(c.key)} style={{textAlign:c.align??"right",padding:13,color:"#928cae",fontWeight:700,borderBottom:"1px solid #39344e"}}>{c.title}</th>)}</tr></thead><tbody>{visible.map(row=><tr key={rowKey(row)}>{columns.map(c=><td key={String(c.key)} style={{textAlign:c.align??"right",padding:13,borderBottom:"1px solid #302c45"}}>{c.render?c.render(row):String(row[c.key]??"—")}</td>)}</tr>)}</tbody></table></div>
+ {!rows.length?<p role="status" style={{textAlign:"center",padding:22,color:"#928cae",fontSize:12}}>{emptyMessage}</p>:<footer style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:12,fontSize:11,color:"#928cae"}}><span>صفحه {current+1} از {pages} · {rows.length} مورد</span><div style={{display:"flex",gap:6}}><button type="button" disabled={current===0} onClick={()=>setPage(p=>Math.max(0,p-1))} style={buttonStyle}>قبلی</button><button type="button" disabled={current>=pages-1} onClick={()=>setPage(p=>Math.min(pages-1,p+1))} style={buttonStyle}>بعدی</button></div></footer>}
+ </div>;
+}
+const buttonStyle:React.CSSProperties={background:"#29263b",border:"1px solid #39344e",color:"#e9e5ff",padding:"7px 10px",borderRadius:8,font:"11px Tahoma",cursor:"pointer"};
