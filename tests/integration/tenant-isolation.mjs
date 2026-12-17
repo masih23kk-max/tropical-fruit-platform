@@ -144,7 +144,23 @@ async function main() {
   const contextBForB = await api(`/api/stores/${slugB}/admin/context`, cookieB);
   assert.equal(contextBForB.status, 200, "B's owner must still access B");
 
-  console.log("Tenant isolation integration tests passed: session membership, store listing, catalog/orders reads, cross-tenant updates, foreign category rejection, and composite foreign keys.");
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const failedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: originHeaders,
+      body: JSON.stringify({ identifier: emailA, password: "Incorrect-Password-For-Test!" }),
+    });
+    assert.equal(failedLogin.status, 401, `Invalid login attempt ${attempt} should be rejected normally`);
+  }
+  const throttledLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: originHeaders,
+    body: JSON.stringify({ identifier: emailA, password: "Incorrect-Password-For-Test!" }),
+  });
+  assert.equal(throttledLogin.status, 429, "Sixth login attempt must be rate limited");
+  assert.equal(throttledLogin.headers.get("retry-after"), "900", "Rate limit must provide a 15-minute Retry-After");
+
+  console.log("Tenant isolation and login rate-limit integration tests passed: session membership, tenant-scoped reads/updates, composite foreign keys, and 5-attempt login throttling.");
 }
 
 main()
