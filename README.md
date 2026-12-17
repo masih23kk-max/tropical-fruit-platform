@@ -1,50 +1,56 @@
-# Tropical Fruit Platform
+# Tropical Modern
 
-A Persian, RTL, multi-tenant SaaS platform for custom fruit arrangement design and online ordering.
+سامانه فارسی و راست‌چین چندفروشگاهی (Multi-tenant SaaS) برای طراحی میوه‌آرایی، ثبت و پیگیری سفارش و پنل مدیریت فروشگاه.
 
-## Current starter
+## وضعیت فعلی کد
 
-- Next.js App Router, React, and TypeScript
-- Persian RTL customer landing page and initial design flow
-- Tropical Modern visual foundation
-- Store dashboard with initial order and catalog workspaces
-- PostgreSQL data model defined with Prisma
-- Tenant-owned entities include a `storeId` boundary
+### پیاده‌سازی موجود
+- Next.js App Router، React و TypeScript
+- صفحات ورود و ثبت‌نام با APIهای احراز هویت
+- ایجاد حساب، فروشگاه و عضویت مالک
+- API دریافت فروشگاه‌های کاربر
+- API کاتالوگ فروشگاه با کنترل نقش مالک/مدیر/کارمند
+- API ثبت و مشاهده سفارش‌های فروشگاه و API تغییر وضعیت سفارش
+- پنل مرکزی و پنل مدیریت فروشگاه، فهرست سفارش‌ها و کاتالوگ
+- رابط اولیه فارسی RTL و طراحی میوه‌آرایی با انتخاب ظرف، میوه و تزئین و جمع قیمت
+- Storefront نمایشی با بارگذاری وضعیت فروشگاه و پیگیری سفارش از مسیر قدیمی `/s/:slug/api`
 
-The current UI still contains demo data. The database schema is a foundation only: authentication, tenant resolution, API routes, migrations, seed data and automated authorization tests are not yet implemented. Do not use the demo screens as a live order-management system.
+### مواردی که هنوز نهایی/عملیاتی نیستند
+- اتصال یکپارچه و عمومی Storefront به کاتالوگ و سفارش‌های APIهای App Router
+- طراحی‌کننده کامل هشت‌مرحله‌ای شامل دسته‌بندی چیدمان، برش/آماده‌سازی، پیش‌نمایش نهایی، ثبت سفارش و زمان‌بندی
+- پنل مشتری کامل (پروفایل، تاریخچه سفارش، آدرس‌ها، پیگیری)
+- مدیریت کامل فروشگاه (ویرایش/حذف محصول، دسته‌بندی‌ها، تنظیمات برند، ساعات کاری و ظرفیت)
+- درگاه پرداخت واقعی، اشتراک و White Label عملیاتی
+- کیوسک، چاپ رسید و اعلان‌ها
+- مهاجرت‌های پایگاه داده آماده انتشار، seed داده و پوشش تست کامل
+- ارزیابی نهایی امنیت و تست‌های سرتاسری
 
-## Requirements
-
-- Node.js 20.9 or newer
+## نیازمندی‌ها
+- Node.js 20.9 یا جدیدتر
 - npm
-- PostgreSQL 14 or newer
+- PostgreSQL 14 یا جدیدتر
 
-## Run locally
+## اجرای محلی
 
 ```bash
 npm install
 cp .env.example .env
-# Set DATABASE_URL in .env to your PostgreSQL database
+# مقدار DATABASE_URL را در .env تنظیم کنید
 npm run db:generate
 npm run db:migrate -- --name init
 npm run dev
 ```
 
-Open http://localhost:3000.
+سپس `http://localhost:3000` را باز کنید.
 
-## Database commands
+## دستورات پایگاه داده
+- `npm run db:generate`: تولید Prisma Client
+- `npm run db:migrate -- --name init`: ساخت/اجرای migration توسعه
+- `npm run db:deploy`: اجرای migrationهای موجود در محیط انتشار
+- `npm run db:studio`: باز کردن Prisma Studio
 
-- `npm run db:generate`: generate Prisma Client
-- `npm run db:migrate -- --name init`: create/apply a development migration
-- `npm run db:deploy`: apply committed migrations in deployment environments
-- `npm run db:studio`: open Prisma Studio
+## مرزهای امنیتی چندفروشگاهی
+تمام درخواست‌های خصوصی باید کاربر را احراز هویت و فروشگاه فعال را از عضویت معتبر سمت سرور resolve کنند. هر خواندن/نوشتن باید با `storeId` به‌دست‌آمده از سرور محدود شود. به شناسه فروشگاه، قیمت، مبلغ نهایی یا کلید خارجی ارسالی مرورگر اعتماد نکنید. قبل از استفاده عملیاتی، تست‌های جلوگیری از دسترسی بین فروشگاه‌ها و بررسی امنیتی لازم است.
 
-## Multi-tenant security requirements
-
-Every private request must authenticate the user and resolve the active store from a verified `StoreMembership`. All reads and writes to store-owned data must be scoped by that server-resolved `storeId`. Never trust a store ID, price, total or foreign key supplied by the browser. Cross-tenant authorization tests are required before production.
-
-See [docs/database-and-tenancy.md](docs/database-and-tenancy.md) for the initial model and security rules.
-
-## Product direction
-
-Each store has isolated catalog, pricing, design stages, orders, customers and white-label identity. FreshJoy is demo content only; production branding must be configured independently by each subscribing store. This product is focused on fruit-arrangement design and ordering, not full warehouse or accounting management.
+## جهت محصول
+هر فروشگاه باید کاتالوگ، قیمت‌گذاری، طراحی، سفارش‌ها و هویت White Label مستقل داشته باشد. FreshJoy صرفاً محتوای نمونه است؛ برند نهایی باید از تنظیمات همان فروشگاه گرفته شود.
