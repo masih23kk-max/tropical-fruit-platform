@@ -1,0 +1,17 @@
+import React, { useMemo, useState } from "react";
+export type SubscriptionStatus = "active" | "pending" | "expired" | "cancelled";
+export type SubscriptionPlan = "Bronze" | "Silver" | "Gold" | "White Label";
+export interface SubscriptionRecord { id:string; storeName:string; plan:SubscriptionPlan; status:SubscriptionStatus; startedAt:string; expiresAt:string; monthlyPrice:number; ownerName:string }
+const demo:SubscriptionRecord[]=[
+{id:"SUB-1042",storeName:"Tropical Garden",plan:"Gold",status:"active",startedAt:"2026-11-01",expiresAt:"2027-02-01",monthlyPrice:2490000,ownerName:"Niloofar A."},
+{id:"SUB-1043",storeName:"Fruit Atelier",plan:"Silver",status:"pending",startedAt:"2026-12-10",expiresAt:"2027-01-10",monthlyPrice:1490000,ownerName:"Arman R."},
+{id:"SUB-1038",storeName:"Citrus Studio",plan:"Bronze",status:"expired",startedAt:"2026-09-01",expiresAt:"2026-12-01",monthlyPrice:790000,ownerName:"Sara M."}];
+const labels:Record<SubscriptionStatus,string>={active:"فعال",pending:"در انتظار تأیید",expired:"منقضی",cancelled:"لغو شده"};
+const money=(n:number)=>new Intl.NumberFormat("fa-IR").format(n)+" تومان";
+export default function SubscriptionDirectory({records=demo,onReview}:{records?:SubscriptionRecord[];onReview?:(record:SubscriptionRecord)=>void}) {
+const [query,setQuery]=useState("");const [status,setStatus]=useState<SubscriptionStatus|"all">("all");
+const rows=useMemo(()=>records.filter(r=>(status==="all"||r.status===status)&&[r.id,r.storeName,r.ownerName,r.plan].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[records,status,query]);
+return <section dir="rtl" className="space-y-5 rounded-2xl border border-white/10 bg-[#171525] p-5 text-white"><header className="flex flex-wrap justify-between gap-3"><div><h2 className="text-xl font-bold">مدیریت اشتراک‌ها</h2><p className="text-sm text-white/55">پلن، وضعیت و زمان اعتبار فروشگاه‌ها</p></div><span className="rounded-full bg-violet-400/15 px-3 py-1 text-violet-200">{rows.length} اشتراک</span></header>
+<div className="flex flex-wrap gap-3"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی فروشگاه، مالک یا شناسه…" className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-2"/><select value={status} onChange={e=>setStatus(e.target.value as typeof status)} className="rounded-xl border border-white/10 bg-[#211f32] px-3 py-2"><option value="all">همه وضعیت‌ها</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+<div className="overflow-x-auto"><table className="w-full min-w-[700px] text-right text-sm"><thead className="text-white/50"><tr>{["شناسه","فروشگاه / مالک","پلن","شروع","پایان اعتبار","مبلغ ماهانه","وضعیت","عملیات"].map(x=><th key={x} className="px-3 py-3">{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t border-white/10 hover:bg-white/[.03]"><td className="px-3 py-4 font-mono text-violet-200">{r.id}</td><td className="px-3 py-4"><b>{r.storeName}</b><div className="text-white/45">{r.ownerName}</div></td><td className="px-3 py-4">{r.plan}</td><td className="px-3 py-4">{r.startedAt}</td><td className="px-3 py-4">{r.expiresAt}</td><td className="px-3 py-4">{money(r.monthlyPrice)}</td><td className="px-3 py-4">{labels[r.status]}</td><td className="px-3 py-4"><button onClick={()=>onReview?.(r)} className="rounded-lg bg-violet-500/20 px-3 py-1.5 text-violet-200">بررسی</button></td></tr>)}</tbody></table>{rows.length===0&&<p className="p-8 text-center text-white/50">موردی پیدا نشد.</p>}</div></section>;
+}
