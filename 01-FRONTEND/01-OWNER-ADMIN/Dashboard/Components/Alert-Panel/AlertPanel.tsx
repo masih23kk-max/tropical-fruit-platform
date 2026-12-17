@@ -1,0 +1,8 @@
+import React from "react";
+
+export type AlertItem={id:string;title:string;description?:string;severity:"info"|"success"|"warning"|"error";time?:string;onDismiss?:()=>void};
+const tones={info:{color:"#82c9ff",bg:"rgba(130,201,255,.09)",symbol:"ℹ"},success:{color:"#7de0c0",bg:"rgba(125,224,192,.09)",symbol:"✓"},warning:{color:"#ffb17d",bg:"rgba(255,177,125,.09)",symbol:"⚠"},error:{color:"#ff8d9b",bg:"rgba(255,141,155,.09)",symbol:"!"}};
+export default function AlertPanel({alerts,title="اعلان‌ها"}:{alerts:AlertItem[];title?:string}):React.ReactElement{
+ return <section dir="rtl" style={{fontFamily:"Tahoma,Arial,sans-serif",background:"#1c1a2a",border:"1px solid #302c45",borderRadius:16,padding:16,color:"#f4f1ff"}}><h2 style={{fontSize:14,margin:"0 0 14px"}}>{title}<span style={{marginRight:8,fontSize:10,color:"#928cae"}}>{alerts.length}</span></h2>
+ {alerts.length===0?<p style={{fontSize:11,color:"#928cae",textAlign:"center",padding:12}}>اعلان جدیدی ندارید.</p>:<div style={{display:"grid",gap:9}}>{alerts.map(a=>{const t=tones[a.severity];return <article key={a.id} style={{display:"flex",gap:10,alignItems:"flex-start",padding:12,borderRadius:12,background:t.bg,border:"1px solid #302c45"}}><span aria-hidden="true" style={{color:t.color,fontWeight:900}}>{t.symbol}</span><div style={{flex:1,minWidth:0}}><strong style={{fontSize:11}}>{a.title}</strong>{a.description&&<p style={{margin:"6px 0",fontSize:10,color:"#aaa5c5",lineHeight:1.8}}>{a.description}</p>}{a.time&&<small style={{color:"#77718f",fontSize:9}}>{a.time}</small>}</div>{a.onDismiss&&<button type="button" aria-label="بستن اعلان" onClick={a.onDismiss} style={{border:0,background:"transparent",color:"#928cae",cursor:"pointer"}}>×</button>}</article>})}</div>}</section>;
+}
