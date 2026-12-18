@@ -164,6 +164,19 @@ test("store catalog prices are isolated by store and used for server-side order 
   });
   assert.equal(order.response.status, 201);
   assert.equal(order.data.total, 500000);
+
+  const deactivated = await request("/api/v1/stores/" + storeId + "/catalog/prices", {
+    method: "PUT", jwt: manager, body: { prices: { "fruits.banana": { price: 100000, name: "موز", active: false } } },
+  });
+  assert.equal(deactivated.response.status, 200);
+  assert.equal(deactivated.data.fruits.find(item => item.id === "banana").active, false);
+  const inactiveOrder = await request("/api/v1/orders", {
+    method: "POST", jwt: manager, body: {
+      storeId, customer: { name: "Catalog Customer", phone: "09120000000" },
+      items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
+    },
+  });
+  assert.equal(inactiveOrder.response.status, 400);
 });
 
 test("order creation requires manager authentication", async () => {
