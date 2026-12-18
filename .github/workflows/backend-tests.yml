@@ -70,8 +70,10 @@ jobs:
           events { worker_connections 128; }
           http { include /etc/nginx/mime.types; include /tmp/tropical-site.conf; }
           EOF
-      - name: Validate Nginx configuration syntax
-        run: sudo nginx -t -c /tmp/nginx-test.conf
+      - name: Validate Nginx configuration syntax and security headers
+        run: |
+          sudo nginx -t -c /tmp/nginx-test.conf
+          grep -F 'add_header Strict-Transport-Security "max-age=31536000" always;' 07-DEPLOYMENT/Server/nginx-tropical.example.conf
       - name: Validate systemd API unit
         run: |
           sudo apt-get install --yes nodejs
