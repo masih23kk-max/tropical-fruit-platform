@@ -17,6 +17,25 @@ bash 07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /var/backups/tropical/postgre
 
 The script creates a timestamped custom-format dump (including a per-run suffix to avoid same-second filename collisions), validates its archive index with `pg_restore --list`, writes and verifies a SHA-256 checksum, and retains dumps for the requested number of days (default: 14). An atomic lock directory prevents concurrent runs from interfering. Failed or incomplete dump files are not promoted to final backups.
 
+## systemd timer example (VPS)
+
+Example service and timer units are provided alongside this README:
+
+- `tropical-db-backup.service.example`
+- `tropical-db-backup.timer.example`
+
+On a systemd VPS, adapt their absolute paths and the `tropical` service account, then install them as `/etc/systemd/system/tropical-db-backup.service` and `/etc/systemd/system/tropical-db-backup.timer`. Create `/etc/tropical-modern/backup.env` containing only the protected `DATABASE_URL` variable, owned by root and mode `0600`. Ensure the backup directory is writable by the service account. Then:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now tropical-db-backup.timer
+sudo systemctl start tropical-db-backup.service   # initial manual run
+systemctl list-timers tropical-db-backup.timer
+journalctl -u tropical-db-backup.service
+```
+
+The timer uses persistent scheduling and a randomized delay. Validate the first backup and its checksum, then configure an off-host copy and failure/age alerts separately. The example is not installed automatically by the application deployment.
+
 ## Daily schedule example
 
 After confirming the host supports cron and the command paths, schedule the script daily (example: 02:15 server time):
