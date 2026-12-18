@@ -161,7 +161,7 @@ app.post("/api/v1/orders",async (req,res)=>{
  const customerName=customer.name.trim(), customerPhone=customer.phone.trim();
  if(customerName.length<2||customerName.length>120)return error(res,400,"نام مشتری باید بین ۲ تا ۱۲۰ کاراکتر باشد");
  if(customerPhone.length<7||customerPhone.length>30||!/^[0-9۰-۹٠-٩+()\-\s]+$/.test(customerPhone))return error(res,400,"شماره تماس مشتری معتبر نیست");
- if(!Array.isArray(decorationIds)||decorationIds.length>10)return error(res,400,"فهرست تزئینات معتبر نیست");
+ if(!Array.isArray(decorationIds)||decorationIds.length>10||new Set(decorationIds).size!==decorationIds.length)return error(res,400,"فهرست تزئینات معتبر نیست یا شامل گزینه تکراری است");
  if(typeof note!=="string"||note.length>500)return error(res,400,"یادداشت سفارش حداکثر ۵۰۰ کاراکتر است");
  if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
  if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
