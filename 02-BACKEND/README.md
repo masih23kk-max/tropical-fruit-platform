@@ -1,9 +1,10 @@
-# Tropical Modern API (MVP)
+# Tropical Modern API
 
-Node.js 20+ REST API for catalog, store registry, customer order submission, and order workflow.
+Node.js 20+ REST API for the in-store fruit arrangement POS, store administration, customer club summaries, and order workflow.
 
-## Run
-```bash
+## Run locally
+
+```sh
 cd 02-BACKEND
 npm install
 cp .env.example .env
@@ -12,13 +13,42 @@ npm run dev
 
 Health check: `GET /health`
 
-## Endpoints
-- `GET /api/v1/catalog` — fruits, containers, decorations and currency
-- `GET /api/v1/stores` — stores
-- `POST /api/v1/stores` — create store (`name`, `slug`)
-- `GET /api/v1/stores/:storeId/orders` — store orders
-- `POST /api/v1/orders` — submit customer order
-- `PATCH /api/v1/orders/:orderId/status` — transition order status
+## PostgreSQL and owner setup
 
-## Important MVP limitations
-The current repositories are in-memory and reset on process restart. Authentication, tenant authorization, persistent database, payment gateway, and integration tests must be added before deployment. Never expose this MVP API publicly as a production service.
+The API uses PostgreSQL when `DATABASE_URL` is set. Without it, stores/orders use in-memory storage for local tests and development only (data resets on restart). For persistent setup:
+
+1. Create a PostgreSQL database and application role.
+2. Set `DATABASE_URL` and, when needed, `DATABASE_SSL=true` in the environment.
+3. Apply migrations in order: `07-DATABASE/001-initial-schema.sql`, `002-auth-users.sql`, then `003-auth-version.sql`.
+4. Set `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` as environment secrets and run `npm run bootstrap:owner` once. The password must be at least 12 characters. Bootstrap will not overwrite an existing account.
+5. Set a random `JWT_SECRET` of at least 32 characters and configure `CORS_ORIGIN` to the trusted frontend origin(s).
+
+Never commit database credentials, bootstrap credentials, or production secrets.
+
+## API endpoints
+
+All API endpoints are under `/api/v1`.
+
+- `GET /catalog` — public server-authoritative fruits, containers, decorations and IRR prices.
+- `POST /auth/login` — rate-limited admin login; returns an 8-hour bearer token.
+- `POST /auth/password` — authenticated admin password rotation.
+- `GET /stores`, `POST /stores` — owner-admin store registry.
+- `GET /stores/:storeId/admins`, `POST /stores/:storeId/admins` — owner-only store manager provisioning and listing.
+- `PATCH /admins/:userId/active` — owner-only activation/deactivation; revokes active sessions.
+- `GET /stores/:storeId/orders` — owner or assigned store-admin order queue.
+- `GET /stores/:storeId/customers` — store-scoped customer club summary, grouped by phone.
+- `GET /stores/:storeId/reports/sales` — store-scoped sales report; cancelled orders excluded from revenue.
+- `POST /orders` — in-store POS order submission; customer name/phone are captured for club and pickup, with no customer login account.
+- `PATCH /orders/:orderId/status` — authenticated order workflow transition with store scope.
+
+## Security and operations
+
+Helmet security headers, API rate limiting, login-specific throttling, JWT role/scope checks, server-side pricing, parameterized SQL, and compare-and-set order status persistence are implemented. Configure explicit CORS origins, database TLS, secrets, backups, monitoring and restore verification before production deployment.
+
+## Tests
+
+```sh
+npm test
+```
+
+The backend test suite runs with Node's built-in test runner.
