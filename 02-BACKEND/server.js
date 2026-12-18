@@ -57,7 +57,8 @@ app.post("/api/v1/stores", authenticate, requireRole("owner_admin"), async (req,
 });
 app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به این فروشگاه مجاز نیست");
- const list=[...orders.values()].filter(o=>o.storeId===req.params.storeId);
+ const persisted=await database.listOrders(req.params.storeId);
+ const list=persisted || [...orders.values()].filter(o=>o.storeId===req.params.storeId);
  res.json(list);
 });
 app.post("/api/v1/orders",async (req,res)=>{
@@ -80,8 +81,8 @@ app.post("/api/v1/orders",async (req,res)=>{
  if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
  orders.set(order.id,order);res.status(201).json(order);
 });
-app.patch("/api/v1/orders/:orderId/status", authenticate, (req,res)=>{
- const order=orders.get(req.params.orderId);if(!order)return error(res,404,"سفارش یافت نشد");
+app.patch("/api/v1/orders/:orderId/status", authenticate, async (req,res)=>{
+ const order=database.isEnabled() ? await database.findOrder(req.params.orderId) : orders.get(req.params.orderId);if(!order)return error(res,404,"سفارش یافت نشد");
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==order.storeId))return error(res,403,"دسترسی به این سفارش مجاز نیست");
  const {status}=req.body||{};if(!statuses.includes(status))return error(res,400,"وضعیت سفارش نامعتبر است");
  const allowed={pending:["preparing","cancelled"],preparing:["ready","cancelled"],ready:["completed"],completed:[],cancelled:[]};
