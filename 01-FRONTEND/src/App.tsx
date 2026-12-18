@@ -54,7 +54,7 @@ export default function App(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [catalog, setCatalog] = useState<Catalog|null>(null);
+  const [catalog, setCatalog] = useState<Catalog|null>(null);\n  const [draftPrices, setDraftPrices] = useState<Record<string,string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [salesReport, setSalesReport] = useState<SalesReport|null>(null);
   const [orderSearch, setOrderSearch] = useState("");
@@ -77,7 +77,7 @@ export default function App(): React.ReactElement {
   }, []);
 
   useEffect(() => { if (token && user?.role === "owner_admin") refreshStores(token).catch(e => setError(e.message)); }, [token, user, refreshStores]);
-  useEffect(() => { if (user?.role === "store_admin") call<Catalog>("/api/v1/catalog").then(setCatalog).catch(e => setError(e.message)); }, [user]);
+  useEffect(() => { if (user?.role === "store_admin" && user.storeId) call<Catalog>(`/api/v1/stores/${user.storeId}/catalog`,token).then(data=>{setCatalog(data);setDraftPrices(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,String(x.price)]),...data.containers.map(x=>["containers."+x.id,String(x.price)]),...data.decorations.map(x=>["decorations."+x.id,String(x.price)])]));}).catch(e => setError(e.message)); }, [user,token]);
   const refreshCustomers = useCallback(async (auth:string, storeId:string) => {
     const data=await call<Customer[]>("/api/v1/stores/"+storeId+"/customers",auth);setCustomers(data);
   }, []);
@@ -91,6 +91,18 @@ export default function App(): React.ReactElement {
   const orderTotal = catalog ? ((catalog.containers.find(x=>x.id===containerId)?.price||0)
     + Object.entries(selectedFruits).reduce((sum,[fruitId,grams])=>sum+(catalog.fruits.find(f=>f.id===fruitId)?.price||0)*grams/1000,0)
     + decorationIds.reduce((sum,id)=>sum+(catalog.decorations.find(d=>d.id===id)?.price||0),0))*orderQuantity : 0;
+  async function saveCatalogPrices(e:React.FormEvent) {
+    e.preventDefault(); if(!user?.storeId || !catalog)return;
+    const prices=Object.fromEntries(Object.entries(draftPrices).map(([key,value])=>[key,Number(value)]));
+    if(Object.values(prices).some(value=>!Number.isSafeInteger(value)||value<1||value>1000000000)){setError("قیمت‌ها باید عدد صحیح بین ۱ تا یک میلیارد ریال باشند.");return;}
+    setBusy(true);setError("");setMessage("");
+    try {
+      const updated=await call<Catalog>(`/api/v1/stores/${user.storeId}/catalog/prices`,token,{method:"PUT",body:JSON.stringify({prices})});
+      setCatalog(updated);setDraftPrices(Object.fromEntries([...updated.fruits.map(x=>["fruits."+x.id,String(x.price)]),...updated.containers.map(x=>["containers."+x.id,String(x.price)]),...updated.decorations.map(x=>["decorations."+x.id,String(x.price)])]));
+      setMessage("قیمت‌های کاتالوگ فروشگاه ذخیره شد.");
+    }catch(e){setError(e instanceof Error?e.message:"ذخیره قیمت‌ها ناموفق بود");}
+    finally{setBusy(false);}
+  }
   async function submitOrder(e:React.FormEvent) {
     e.preventDefault(); if(!user?.storeId) return; setBusy(true);setError("");setMessage("");
     try {
