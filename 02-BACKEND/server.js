@@ -271,8 +271,52 @@ app.use((err,_req,res,_next)=>{
  console.error("Unhandled API error", { name: typeof err?.name==="string" ? err.name : "Error", code: typeof err?.code==="string" && /^[A-Z0-9_]{1,32}$/.test(err.code) ? err.code : undefined });
  res.status(500).json({error:"خطای داخلی سرور"});
 });
+function assertProductionConfiguration(env = process.env) {
+ if (env.NODE_ENV !== "production") return;
+ if (!/^postgres(?:ql)?:\\/\\//.test(env.DATABASE_URL || "")) {
+  throw new Error("Production requires DATABASE_URL using postgres:// or postgresql://");
+ }
+ if (typeof env.JWT_SECRET !== "string" || env.JWT_SECRET.length < 32) {
+  throw new Error("Production requires JWT_SECRET of at least 32 characters");
+ }
+ const origins = (env.CORS_ORIGIN || "").split(",").map(origin => origin.trim());
+ if (!origins.length || origins.some(origin => !origin || origin === "*")) {
+  throw new Error("Production requires explicit trusted CORS_ORIGIN values; wildcard is forbidden");
+ }
+ for (const origin of origins) {
+  let parsed;
+  try { parsed = new URL(origin); }
+  catch { throw new Error("Production CORS_ORIGIN contains an invalid origin"); }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password ||
+      parsed.pathname !== "/" || parsed.search || parsed.hash) {
+   throw new Error("Production CORS_ORIGIN values must be valid HTTP(S) origins without paths or credentials");
+  }
+ }
+ if (!["true", "false"].includes(env.DATABASE_SSL || "false")) {
+  throw new Error("Production DATABASE_SSL must be true or false");
+ }
+ if (env.DATABASE_SSL_CA_FILE && env.DATABASE_SSL !== "true") {
+  throw new Error("Production DATABASE_SSL_CA_FILE requires DATABASE_SSL=true");
+ }
+ if (env.DATABASE_SSL_CA_FILE) {
+  const fs = require("node:fs");
+  try {
+   if (!fs.statSync(env.DATABASE_SSL_CA_FILE).isFile()) throw new Error("not a file");
+   fs.accessSync(env.DATABASE_SSL_CA_FILE, fs.constants.R_OK);
+  } catch {
+   throw new Error("Production DATABASE_SSL_CA_FILE must be a readable file");
+  }
+ }
+}
+
 const port=Number(process.env.PORT||4000);
 if (require.main === module) {
+ try { assertProductionConfiguration(); }
+ catch (error) {
+  console.error("Production configuration invalid: " + error.message);
+  process.exitCode = 1;
+  return;
+ }
  const server = app.listen(port,()=>console.log("Tropical Modern API listening on "+port));
  let shuttingDown = false;
  async function shutdown(signal) {
@@ -294,4 +338,5 @@ if (require.main === module) {
  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
+app.assertProductionConfiguration = assertProductionConfiguration;
 module.exports = app;
