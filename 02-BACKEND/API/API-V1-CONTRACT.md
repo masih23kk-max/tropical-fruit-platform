@@ -24,13 +24,13 @@ Request:
 Slug must match `^[a-z0-9-]{2,30}$`; duplicate slugs return `409`.
 
 ### `GET /stores/:storeId/customers`
-Returns customers grouped by phone, with order count, total spend and last order date; cancelled orders are excluded. Requires bearer JWT with owner role or matching store-admin scope. Customer records are derived from store orders; customers do not have login accounts.
+Returns customers grouped by phone, with order count, total spend and last order date; cancelled orders are excluded. Requires bearer JWT with owner role or matching store-admin scope. Customer records are derived from store orders; customers do not have login accounts. Supports optional `limit` (1–100, default 100) and `offset` (0+, default 0) query parameters; results remain an array.
 
 ### `GET /stores/:storeId/reports/sales`
 Returns order counts by status, revenue and average order value (cancelled orders are excluded from revenue), plus daily revenue grouped by order date for the latest seven calendar days (UTC). Requires bearer JWT with owner role or matching store-admin scope.
 
 ### `GET /stores/:storeId/orders`
-Returns orders for the given store. Requires bearer JWT. `owner_admin` may list any store orders; `store_admin` is restricted to its own `storeId` claim.
+Returns orders for the given store, newest first. Requires bearer JWT. `owner_admin` may list any store orders; `store_admin` is restricted to its own `storeId` claim. Supports optional `limit` (1–100, default 100) and `offset` (0+, default 0) query parameters; results remain an array.
 
 ## Orders
 
@@ -75,7 +75,7 @@ Errors use `{ "error": "Persian message" }`. Typical status codes: `400` invalid
 ## Production readiness backlog
 
 - Configure and verify PostgreSQL migrations and backups for each production deployment; in-memory storage is only a development/test fallback.
-- Add pagination to order listing and customer listing for stores with large datasets.
+- Add pagination to order listing and customer listing for stores with large datasets. (API v1 now supports bounded limit/offset pagination.)
 - Add operational monitoring, structured logs and alerting for API failures.
 - Configure CORS with explicit trusted origins and production secrets in deployment.
 
