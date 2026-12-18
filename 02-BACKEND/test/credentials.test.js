@@ -26,6 +26,7 @@ test("issued JWT contains expiry and scoped role claims", () => {
   assert.equal(claims.sub, "account-1");
   assert.equal(claims.role, "store_admin");
   assert.equal(claims.storeId, "store-1");
+  assert.equal(claims.authVersion, 0);
   assert.ok(claims.exp > claims.iat);
 });
 
