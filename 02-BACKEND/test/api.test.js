@@ -562,3 +562,19 @@ test("production startup configuration rejects unsafe or incomplete environment"
   assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_SSL: "sometimes" }), /DATABASE_SSL must be true or false/);
   assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_SSL: "false", DATABASE_SSL_CA_FILE: "/tmp/ca.pem" }), /requires DATABASE_SSL=true/);
 });
+
+test("production startup configuration bounds PostgreSQL pool size", () => {
+  const valid = {
+    NODE_ENV: "production",
+    DATABASE_URL: "postgresql://app:secret@db.example/app",
+    JWT_SECRET: "production-secret-that-is-at-least-32-characters",
+    CORS_ORIGIN: "https://shop.example",
+    DATABASE_SSL: "true",
+  };
+  assert.doesNotThrow(() => app.assertProductionConfiguration(valid));
+  assert.doesNotThrow(() => app.assertProductionConfiguration({ ...valid, DB_POOL_MAX: "1" }));
+  assert.doesNotThrow(() => app.assertProductionConfiguration({ ...valid, DB_POOL_MAX: "50" }));
+  for (const DB_POOL_MAX of ["0", "51", "1.5", "NaN", "-2"]) {
+    assert.throws(() => app.assertProductionConfiguration({ ...valid, DB_POOL_MAX }), /DB_POOL_MAX must be an integer between 1 and 50/);
+  }
+});
