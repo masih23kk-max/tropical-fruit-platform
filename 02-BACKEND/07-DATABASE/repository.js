@@ -44,6 +44,13 @@ async function listOrders(storeId) {
   return rows.map(row => row.order_data);
 }
 
+async function listCustomers(storeId) {
+ if (!pool) return null;
+ const query = "SELECT order_data->'customer'->>'name' AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS \"orderCount\", SUM(total)::BIGINT AS \"totalSpent\", MAX(created_at) AS \"lastOrderAt\" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone, name ORDER BY MAX(created_at) DESC";
+ const { rows } = await pool.query(query,[storeId]);
+ return rows;
+}
+
 async function insertOrder(order) {
   if (!pool) return null;
   await pool.query(
@@ -126,4 +133,4 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, close };
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, close };
