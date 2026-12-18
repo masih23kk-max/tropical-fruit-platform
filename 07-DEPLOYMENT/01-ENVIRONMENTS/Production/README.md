@@ -34,14 +34,13 @@ Preferred: host the Vite frontend as static files and run the Express API as a N
    - `CORS_ORIGIN` to the exact browser origin(s), without wildcard access.
    - `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` only for the one-time initial owner provisioning.
 
-3. Apply SQL migrations in order, from the repository root:
+3. Apply SQL migrations in deterministic order from the repository root:
 
    ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/001-initial-schema.sql
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/002-auth-users.sql
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/003-auth-version.sql
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/004-store-catalog.sql
+   bash 07-DEPLOYMENT/Build/apply-migrations.sh
    ```
+
+   The script requires `psql`, applies the four numbered migrations, and stops immediately if a SQL statement fails.
 
 4. Provision the first owner exactly once:
 
