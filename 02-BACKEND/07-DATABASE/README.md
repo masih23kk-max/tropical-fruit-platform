@@ -23,3 +23,15 @@ The adapter uses parameterized SQL for values. Schema changes should be added as
 - `DATABASE_URL`: PostgreSQL connection string; enables durable persistence.
 - `DATABASE_SSL`: set to `true` for TLS with certificate verification.
 - `DB_POOL_MAX`: pool size (default 10).
+
+## Admin authentication
+
+Migration `002-auth-users.sql` creates the persisted admin-account table. Apply migrations in numeric order after `001-initial-schema.sql`.
+
+Create the first owner account once, using secrets injected into the environment (do not commit credentials):
+
+```sh
+BOOTSTRAP_OWNER_EMAIL=owner@example.com BOOTSTRAP_OWNER_PASSWORD='use-a-long-unique-password' npm run bootstrap:owner
+```
+
+Passwords must be at least 12 characters. Passwords are stored as scrypt hashes with random salts. Bootstrap refuses to overwrite an existing account. Admin login is `POST /api/v1/auth/login` with JSON `{ "email": "...", "password": "..." }`; the response contains an 8-hour HS256 bearer token. Login is rate-limited. Store-admin accounts should be created by a controlled administrative provisioning process and must have a valid `store_id`.
