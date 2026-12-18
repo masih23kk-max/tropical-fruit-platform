@@ -6,7 +6,7 @@ Monitoring must be configured in the hosting provider or an external monitoring 
 
 | Signal | Suggested alert condition | Operator response |
 |---|---|---|
-| Public HTTPS health endpoint | Consecutive probe failures (for example, 3 checks) | Inspect DNS, TLS, reverse proxy, API process and provider status |
+| Public HTTPS readiness endpoint (`/health/ready`) | Consecutive probe failures (for example, 3 checks) | Inspect DNS, TLS, reverse proxy, API process, PostgreSQL connectivity and provider status |
 | API process | Unexpected exit/restart loop | Inspect service logs and last deployment; rollback if release-related |
 | PostgreSQL connectivity | API cannot connect or health check fails | Check database status, networking, credentials rotation, connection saturation |
 | Disk capacity | Usage reaches 80% warning / 90% critical | Inspect logs, backups and database growth; expand capacity or safely prune retention-managed files |
@@ -31,3 +31,10 @@ Tune thresholds to the actual provider, service scale, and recovery objectives. 
 - Weekly: inspect backup integrity and storage capacity trends.
 - Monthly: verify TLS renewal, alert routing, access permissions, and restore-drill schedule.
 - After releases: inspect errors/restarts and perform release smoke acceptance.
+
+
+## Health endpoint semantics
+
+- `/health/live` is a process liveness probe; it does not depend on PostgreSQL.
+- `/health/ready` checks PostgreSQL connectivity when database persistence is configured and returns HTTP 503 when that dependency is unavailable. Use it for load-balancer readiness and deployment smoke checks.
+- `/health` remains a lightweight compatibility endpoint. Production preflight still requires PostgreSQL; an in-memory ready response is only suitable for development/test use.
