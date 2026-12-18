@@ -28,4 +28,4 @@ Public endpoints remain catalog browsing, store listing, and order placement for
 
 ## Important limitations
 
-This middleware verifies tokens but does not issue them. A secure login/refresh flow, credential storage, revocation, and automated security tests are still required before production. Configure `JWT_SECRET` in the deployment environment; never commit a real secret.
+Tokens are issued by the admin login flow. When PostgreSQL is enabled, every protected request also checks the current account status, role, store scope, and authVersion against the database. Password changes and account deactivation increment authVersion, revoking existing sessions. There is no refresh-token endpoint yet. Configure `JWT_SECRET` in the deployment environment; never commit a real secret.
