@@ -4,19 +4,24 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 
 ## Production prerequisites
 
-- Node.js 20 or newer and npm.
-- PostgreSQL with a dedicated application role and database.
-- A TLS-terminating reverse proxy or hosting platform.
+- Node.js 20 or newer and npm for the API, or a host that runs Node.js applications.
+- PostgreSQL with a dedicated application role and database (a managed PostgreSQL service or host-provided PostgreSQL).
+- A TLS-terminating reverse proxy or hosting platform with HTTPS.
 - A trusted frontend origin and a separate backend origin only if you choose not to proxy the API under the frontend origin.
 - Secure secret storage for database credentials, JWT signing key, and one-time owner bootstrap credentials.
+- Persistent storage: the API must not be deployed with in-memory storage as the production database. Without `DATABASE_URL`, orders and stores are ephemeral and manager authentication is unavailable.
+
+## Recommended deployment topology
+
+Preferred: host the Vite frontend as static files and run the Express API as a Node.js service. Route the same domain's `/api` path to the API service and serve `/health` from the API through the reverse proxy. This keeps browser CORS configuration simple. If the hosting package only supports static files/PHP and cannot run Node.js, it cannot host this API by itself; a separate Node-capable service is required.
 
 ## Configure the API
 
 1. Install backend dependencies from the repository root:
 
-   `npm --prefix 02-BACKEND ci`
+   `npm --prefix 02-BACKEND install`
 
-   If the backend does not have a committed lockfile, use `npm --prefix 02-BACKEND install` instead.
+   (There is currently no committed backend lockfile.)
 
 2. Set deployment environment variables in the hosting platform (do not commit them):
 
@@ -65,10 +70,10 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 1. Install frontend dependencies:
 
    ```sh
-   npm --prefix 01-FRONTEND ci
+   npm --prefix 01-FRONTEND install
    ```
 
-   If there is no frontend lockfile, use `npm --prefix 01-FRONTEND install`.
+   (There is currently no committed frontend lockfile.)
 
 2. Build the production assets:
 
@@ -78,13 +83,13 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 
    Publish the generated `01-FRONTEND/dist` directory through the static hosting service or reverse proxy.
 
-3. Preferred topology: serve the frontend and proxy `/api` to the backend under the same public origin. In this setup the production default API base is same-origin.
+3. For the recommended same-origin proxy setup, no public API URL is needed in the frontend build; the API is routed under `/api`.
 
    If the API is hosted on a different origin, set `VITE_API_BASE_URL` at frontend build time to the public API origin and set backend `CORS_ORIGIN` to the exact frontend origin. Rebuild after changing Vite environment variables.
 
 ## Release verification checklist
 
-- [ ] HTTPS works for the frontend and API; HTTP redirects to HTTPS.
+- [ ] Domain DNS points to the host and HTTPS certificate is active; HTTP redirects to HTTPS.
 - [ ] `GET /health` responds successfully through the public proxy.
 - [ ] Owner can sign in; no customer account or customer login is enabled in the POS flow.
 - [ ] Owner can create a store and provision its store manager.
@@ -95,7 +100,7 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 - [ ] Order status changes follow the permitted workflow.
 - [ ] Database persistence survives an API restart.
 - [ ] CORS rejects untrusted origins; secrets are absent from client assets and repository.
-- [ ] Backup and restore have been tested, not merely configured.
+- [ ] Scheduled backups are configured and a restore has been tested.
 
 ## Backup, rollback, and operations
 
@@ -104,4 +109,4 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 - Keep the previous frontend build and backend release available for rollback.
 - Before a rollback, assess whether the release applied a database migration; database changes may require a compatible forward fix rather than reverting SQL.
 - Monitor API availability, process restarts, database connection saturation, failed authentication rates, and backup completion.
-- Configure alerting and operational ownership in the hosting platform; this repository currently does not provide a production container/orchestration stack.
+- Configure alerting and operational ownership in the hosting platform.
