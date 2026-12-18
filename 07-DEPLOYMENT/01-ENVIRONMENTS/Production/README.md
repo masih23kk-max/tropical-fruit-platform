@@ -57,7 +57,15 @@ Preferred: host the Vite frontend as static files and run the Express API as a N
    npm --prefix 02-BACKEND test
    ```
 
-6. Start the API using the platform's process manager:
+6. Run the production preflight after dependencies are installed and migrations are applied:
+
+   ```sh
+   bash 07-DEPLOYMENT/Build/production-preflight.sh
+   ```
+
+   It checks Node.js version, required environment settings, PostgreSQL connectivity, and the expected migrated tables without printing secret values.
+
+7. Start the API using the platform's process manager:
 
    ```sh
    npm --prefix 02-BACKEND start
