@@ -292,6 +292,10 @@ function assertProductionConfiguration(env = process.env) {
    throw new Error("Production CORS_ORIGIN values must be valid HTTP(S) origins without paths or credentials");
   }
  }
+ const poolMax = env.DB_POOL_MAX === undefined || env.DB_POOL_MAX === "" ? 10 : Number(env.DB_POOL_MAX);
+ if (!Number.isInteger(poolMax) || poolMax < 1 || poolMax > 50) {
+  throw new Error("Production DB_POOL_MAX must be an integer between 1 and 50");
+ }
  if (!["true", "false"].includes(env.DATABASE_SSL || "false")) {
   throw new Error("Production DATABASE_SSL must be true or false");
  }
