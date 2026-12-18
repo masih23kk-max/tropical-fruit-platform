@@ -11,6 +11,8 @@ on:
   pull_request:
     paths:
       - "02-BACKEND/**"
+      - "07-DEPLOYMENT/Build/**"
+      - "07-DEPLOYMENT/05-BACKUP/Database/**"
       - ".github/workflows/backend-tests.yml"
 
 jobs:
@@ -35,3 +37,36 @@ jobs:
           bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
       - name: Run API tests
         run: npm test
+
+  migrations-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tropical_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tropical_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply migrations against clean PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: bash 07-DEPLOYMENT/Build/apply-migrations.sh
+      - name: Verify expected schema
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.stores'), to_regclass('public.orders'), to_regclass('public.users'), to_regclass('public.store_catalogs')" | grep -Fx "stores|orders|users|store_catalogs"
