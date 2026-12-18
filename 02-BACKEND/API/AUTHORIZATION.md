@@ -23,6 +23,8 @@ Example payload (sign this payload with the configured secret):
 - `POST /api/v1/stores`: owner_admin
 - `GET /api/v1/stores/:storeId/orders`: owner_admin or store_admin scoped to matching storeId
 - `PATCH /api/v1/orders/:orderId/status`: owner_admin or store_admin scoped to the order's store
+- `GET /api/v1/stores/:storeId/admins`: owner_admin only
+- `PATCH /api/v1/admins/:userId/active`: owner_admin only; status changes revoke tokens
 
 Public endpoints remain catalog browsing, store listing, and order placement for customer checkout. Customer identity verification and payment validation are not implemented.
 
