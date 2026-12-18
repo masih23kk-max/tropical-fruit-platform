@@ -81,3 +81,5 @@ Errors use `{ "error": "Persian message" }`. Typical status codes: `400` invalid
 - Successful response includes `accessToken`, `tokenType: "Bearer"`, `expiresIn: 28800`, and the minimally exposed account profile.
 - Invalid credentials return a generic `401`; invalid request shapes return `400`. Database or JWT configuration gaps return `503`.
 - Admin-only routes use the bearer JWT; store-admin claims are restricted to their assigned `storeId`.
+
+- `POST /api/v1/auth/password` — authenticated admin; accepts `currentPassword` and a new `newPassword` (12–1024 characters). The current password must be verified before updating its salted scrypt hash.
