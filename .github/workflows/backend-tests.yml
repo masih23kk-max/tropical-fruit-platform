@@ -133,3 +133,17 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
         run: node 02-BACKEND/integration/db-smoke.js
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install frontend dependencies
+        run: npm install --prefix 01-FRONTEND
+      - name: Type-check and build frontend
+        run: npm run build --prefix 01-FRONTEND
