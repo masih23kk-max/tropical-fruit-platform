@@ -485,6 +485,21 @@ test("authentication rejects invalid role and missing store scope claims", async
 });
 
 
+test("login endpoint enforces its per-window attempt limit", async () => {
+  // Earlier API tests make one login request, so nine more reach the ten-request allowance.
+  for (let attempt = 0; attempt < 9; attempt += 1) {
+    const allowed = await request("/api/v1/auth/login", {
+      method: "POST", body: { email: "rate-limit@example.com", password: "incorrect-password" },
+    });
+    assert.equal(allowed.response.status, 503);
+  }
+  const limited = await request("/api/v1/auth/login", {
+    method: "POST", body: { email: "rate-limit@example.com", password: "incorrect-password" },
+  });
+  assert.equal(limited.response.status, 429);
+  assert.match(limited.data.error, /تلاش‌های ورود/);
+});
+
 test("order phone validation accepts Persian and Arabic numerals and rejects invalid characters", async () => {
   const store = await request("/api/v1/stores", {
     method: "POST", body: { name: "Phone Validation Store", slug: "phone-validation-store" },
