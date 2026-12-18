@@ -320,3 +320,23 @@ test("pickup order codes remain distinct across rapid order creation", async () 
   assert.equal(new Set(orderCodes).size, orderCodes.length);
   assert.ok(orderCodes.every(code => /^TM-[A-F0-9]{12}$/.test(code)));
 });
+
+test("authentication rejects unsupported JWT algorithm and invalid time claims", async () => {
+  const unsupportedAlgorithm = await request("/api/v1/stores", {
+    jwt: tokenWithRawHeader({ alg: "HS512", typ: "JWT" }),
+  });
+  assert.equal(unsupportedAlgorithm.response.status, 401);
+  assert.equal(unsupportedAlgorithm.data.error, "الگوریتم توکن معتبر نیست");
+
+  const nonIntegerExpiry = await request("/api/v1/stores", {
+    jwt: token({ exp: String(Math.floor(Date.now() / 1000) + 3600) }),
+  });
+  assert.equal(nonIntegerExpiry.response.status, 401);
+  assert.equal(nonIntegerExpiry.data.error, "توکن منقضی یا نامعتبر است");
+
+  const futureNotBefore = await request("/api/v1/stores", {
+    jwt: token({ nbf: Math.floor(Date.now() / 1000) + 60 }),
+  });
+  assert.equal(futureNotBefore.response.status, 401);
+  assert.equal(futureNotBefore.data.error, "توکن منقضی یا نامعتبر است");
+});
