@@ -15,6 +15,13 @@ function token(claims) {
   return header + "." + payload + "." + signature;
 }
 
+function tokenWithRawClaims(claimsValue) {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify(claimsValue)).toString("base64url");
+  const signature = createHmac("sha256", process.env.JWT_SECRET).update(header + "." + payload).digest("base64url");
+  return header + "." + payload + "." + signature;
+}
+
 function tokenWithRawHeader(headerValue) {
   const header = Buffer.from(JSON.stringify(headerValue)).toString("base64url");
   const payload = Buffer.from(JSON.stringify({ sub: "test-user", exp: Math.floor(Date.now() / 1000) + 3600, role: "owner_admin" })).toString("base64url");
@@ -56,6 +63,12 @@ test("catalog endpoint is public and returns configured product groups", async (
 
 test("authentication rejects null JWT header without crashing", async () => {
   const malformed = await request("/api/v1/stores", { jwt: tokenWithRawHeader(null) });
+  assert.equal(malformed.response.status, 401);
+  assert.equal(malformed.data.error, "ساختار توکن نامعتبر است");
+});
+
+test("authentication rejects null JWT claims without crashing", async () => {
+  const malformed = await request("/api/v1/stores", { jwt: tokenWithRawClaims(null) });
   assert.equal(malformed.response.status, 401);
   assert.equal(malformed.data.error, "ساختار توکن نامعتبر است");
 });
