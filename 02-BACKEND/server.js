@@ -169,6 +169,7 @@ app.post("/api/v1/orders",async (req,res)=>{
  let subtotal=container.price;
  const normalized=[];
  for(const item of items){
+  if(!item || typeof item!=="object" || Array.isArray(item))return error(res,400,"ساختار آیتم سفارش معتبر نیست");
   const fruit=catalog.find(f=>f.id===item.fruitId);
   if(!fruit||!Number.isInteger(item.grams)||item.grams<50||item.grams>5000)return error(res,400,"آیتم میوه یا وزن معتبر نیست");
   const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
