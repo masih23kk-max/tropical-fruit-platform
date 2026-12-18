@@ -77,6 +77,24 @@ async function findUserByEmail(email) {
   return rows[0] || null;
 }
 
+async function findUserById(id) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    'SELECT id, email, password_hash AS "passwordHash", password_salt AS "passwordSalt", role, store_id AS "storeId", active FROM users WHERE id = $1',
+    [id]
+  );
+  return rows[0] || null;
+}
+
+async function updateUserPassword(id, passwordHash, passwordSalt) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    'UPDATE users SET password_hash = $2, password_salt = $3 WHERE id = $1 AND active = TRUE RETURNING id',
+    [id, passwordHash, passwordSalt]
+  );
+  return rows[0] || null;
+}
+
 async function insertUser(user) {
   if (!pool) return null;
   const { rows } = await pool.query(
@@ -90,4 +108,4 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, findUserByEmail, insertUser, close };
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, insertUser, close };
