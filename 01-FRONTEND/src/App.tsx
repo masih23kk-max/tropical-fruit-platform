@@ -95,7 +95,7 @@ export default function App(): React.ReactElement {
     e.preventDefault(); if(!user?.storeId) return; setBusy(true);setError("");setMessage("");
     try {
       const items=Object.entries(selectedFruits).filter(([,grams])=>grams>0).map(([fruitId,grams])=>({fruitId,grams}));
-      const created=await call<Order>("/api/v1/orders",undefined,{method:"POST",body:JSON.stringify({storeId:user.storeId,customer:{name:customerName,phone:customerPhone},items,containerId,decorationIds,quantity:orderQuantity,note:orderNote})});
+      const created=await call<Order>("/api/v1/orders",token,{method:"POST",body:JSON.stringify({storeId:user.storeId,customer:{name:customerName,phone:customerPhone},items,containerId,decorationIds,quantity:orderQuantity,note:orderNote})});
       setCustomerName("");setCustomerPhone("");setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");
       await refreshOrders(token,user.storeId);await refreshCustomers(token,user.storeId);await refreshSalesReport(token,user.storeId);setMessage(`سفارش ${created.code} با موفقیت ثبت شد.`);
     } catch(e){setError(e instanceof Error?e.message:"ثبت سفارش ناموفق بود");}
