@@ -107,6 +107,9 @@ test("order creation requires manager authentication", async () => {\n  const an
   });
   assert.equal(store.response.status, 201);
 
+  const outOfScope = await request("/api/v1/orders", { jwt: token({ role: "store_admin", storeId: "another-store" }), method: "POST", body: { storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 500 }], containerId: "classic" } });
+  assert.equal(outOfScope.response.status, 403);
+
   const invalid = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: { storeId: store.data.id, customer: { name: "A", phone: "1" }, items: [], containerId: "classic" },
   });
