@@ -109,6 +109,15 @@ test("order creation validates inputs and calculates server-side total", async (
   assert.equal(valid.response.status, 201);
   assert.equal(valid.data.total, (450000 + 90000 + 30000) * 2);
   assert.equal(valid.data.status, "pending");
+
+  const duplicateDecoration = await request("/api/v1/orders", {
+    method: "POST", body: {
+      storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
+      items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
+      decorationIds: ["ribbon", "ribbon"],
+    },
+  });
+  assert.equal(duplicateDecoration.response.status, 400);
 });
 
 test("sales report is authenticated, store-scoped, and excludes cancelled revenue", async () => {
