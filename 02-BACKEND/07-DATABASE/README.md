@@ -35,3 +35,5 @@ BOOTSTRAP_OWNER_EMAIL=owner@example.com BOOTSTRAP_OWNER_PASSWORD='use-a-long-uni
 ```
 
 Passwords must be at least 12 characters. Passwords are stored as scrypt hashes with random salts. Bootstrap refuses to overwrite an existing account. Admin login is `POST /api/v1/auth/login` with JSON `{ "email": "...", "password": "..." }`; the response contains an 8-hour HS256 bearer token. Login is rate-limited. Store-admin accounts should be created by a controlled administrative provisioning process and must have a valid `store_id`.
+
+Password rotation for an authenticated admin is available through `POST /api/v1/auth/password` with `currentPassword` and `newPassword`. It validates the current password and stores a new scrypt hash and salt.
