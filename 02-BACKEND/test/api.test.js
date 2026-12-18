@@ -136,3 +136,25 @@ test("order status requires authentication and enforces valid transitions", asyn
   });
   assert.equal(invalidTransition.response.status, 409);
 });
+
+test("login and store-admin provisioning require persistent database configuration", async () => {
+  const login = await request("/api/v1/auth/login", { method: "POST", body: { email: "owner@example.com", password: "a-unique-strong-password" } });
+  assert.equal(login.response.status, 503);
+
+  const anonymous = await request("/api/v1/stores/some-store/admins", {
+    method: "POST", body: { email: "manager@example.com", password: "a-unique-strong-password" },
+  });
+  assert.equal(anonymous.response.status, 401);
+
+  const storeAdmin = await request("/api/v1/stores/some-store/admins", {
+    method: "POST", body: { email: "manager@example.com", password: "a-unique-strong-password" },
+    jwt: token({ role: "store_admin", storeId: "some-store" }),
+  });
+  assert.equal(storeAdmin.response.status, 403);
+
+  const owner = await request("/api/v1/stores/some-store/admins", {
+    method: "POST", body: { email: "manager@example.com", password: "a-unique-strong-password" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(owner.response.status, 503);
+});
