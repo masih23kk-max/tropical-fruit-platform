@@ -5,6 +5,7 @@ const rateLimit = require("express-rate-limit");
 const { randomUUID } = require("node:crypto");
 const { authenticate, requireRole } = require("./06-MIDDLEWARE/auth");
 const database = require("./07-DATABASE/repository");
+const { normalizeEmail, verifyPassword, issueToken } = require("./06-MIDDLEWARE/credentials");
 
 const app = express();
 app.disable("x-powered-by");
@@ -42,6 +43,18 @@ const statuses = ["pending","preparing","ready","completed","cancelled"];
 const error=(res,status,message)=>res.status(status).json({error:message});
 app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
 app.get("/api/v1/catalog",(req,res)=>res.json({fruits:catalog,containers,decorations,currency:"IRR"}));
+const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: "تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید" } });
+app.post("/api/v1/auth/login", loginLimiter, async (req,res)=>{
+ if(!database.isEnabled())return error(res,503,"ورود مدیران نیازمند پیکربندی پایگاه داده است");
+ const email=normalizeEmail(req.body?.email), password=req.body?.password;
+ if(!email || email.length>254 || typeof password!=="string" || password.length>1024)return error(res,400,"ایمیل و گذرواژه معتبر الزامی است");
+ const user=await database.findUserByEmail(email);
+ if(!user || !user.active || !verifyPassword(password,user.passwordSalt,user.passwordHash))return error(res,401,"ایمیل یا گذرواژه نادرست است");
+ const secret=process.env.JWT_SECRET;
+ if(!secret || secret.length<32)return error(res,503,"احراز هویت در سرور پیکربندی نشده است");
+ const accessToken=issueToken(user,secret);
+ res.json({accessToken,tokenType:"Bearer",expiresIn:28800,user:{id:user.id,email:user.email,role:user.role,...(user.storeId?{storeId:user.storeId}:{})}});
+});
 app.get("/api/v1/stores", async (req,res)=>{
  const persisted=await database.listStores();
  res.json(persisted || [...stores.values()].map(({id,name,slug,active})=>({id,name,slug,active})));
