@@ -15,11 +15,13 @@ Health check: `GET /health`
 
 ## PostgreSQL and owner setup
 
+Each store can maintain its own catalog price overrides using migration `004-store-catalog.sql`. New stores inherit the default catalog until their prices are customized.
+
 The API uses PostgreSQL when `DATABASE_URL` is set. Without it, stores/orders use in-memory storage for local tests and development only (data resets on restart). For persistent setup:
 
 1. Create a PostgreSQL database and application role.
 2. Set `DATABASE_URL` and, when needed, `DATABASE_SSL=true` in the environment.
-3. Apply migrations in order: `07-DATABASE/001-initial-schema.sql`, `002-auth-users.sql`, then `003-auth-version.sql`.
+3. Apply migrations in order: `07-DATABASE/001-initial-schema.sql`, `002-auth-users.sql`, then `003-auth-version.sql`, then `004-store-catalog.sql`.
 4. Set `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` as environment secrets and run `npm run bootstrap:owner` once. The password must be at least 12 characters. Bootstrap will not overwrite an existing account.
 5. Set a random `JWT_SECRET` of at least 32 characters and configure `CORS_ORIGIN` to the trusted frontend origin(s).
 
@@ -29,7 +31,9 @@ Never commit database credentials, bootstrap credentials, or production secrets.
 
 All API endpoints are under `/api/v1`.
 
-- `GET /catalog` — public server-authoritative fruits, containers, decorations and IRR prices.
+- `GET /catalog` — public default catalog for reference.
+- `GET /stores/:storeId/catalog` — authenticated store-scoped catalog and current IRR prices.
+- `PUT /stores/:storeId/catalog/prices` — store manager updates prices for their own catalog; order totals are recalculated server-side.
 - `POST /auth/login` — rate-limited admin login; returns an 8-hour bearer token.
 - `POST /auth/password` — authenticated admin password rotation.
 - `GET /stores`, `POST /stores` — owner-admin store registry.
