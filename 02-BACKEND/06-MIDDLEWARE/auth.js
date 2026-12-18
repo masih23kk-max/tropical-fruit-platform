@@ -26,6 +26,10 @@ async function authenticate(req, res, next) {
   } catch {
     return unauthorized(res, "توکن نامعتبر است");
   }
+  if (!headerData || typeof headerData !== "object" || Array.isArray(headerData) ||
+      !claims || typeof claims !== "object" || Array.isArray(claims)) {
+    return unauthorized(res, "ساختار توکن نامعتبر است");
+  }
   if (headerData.alg !== "HS256" || headerData.typ !== "JWT") {
     return unauthorized(res, "الگوریتم توکن معتبر نیست");
   }
