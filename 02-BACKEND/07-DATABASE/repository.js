@@ -66,13 +66,13 @@ async function findOrder(id) {
   return rows[0]?.order_data || null;
 }
 
-async function updateOrderStatus(order) {
+async function updateOrderStatus(order, expectedStatus) {
   if (!pool) return null;
-  await pool.query(
-    "UPDATE orders SET status = $2, updated_at = $3, order_data = $4::jsonb WHERE id = $1",
-    [order.id, order.status, order.updatedAt, JSON.stringify(order)]
+  const { rows } = await pool.query(
+    "UPDATE orders SET status = $2, updated_at = $3, order_data = $4::jsonb WHERE id = $1 AND status = $5 RETURNING id",
+    [order.id, order.status, order.updatedAt, JSON.stringify(order), expectedStatus]
   );
-  return order;
+  return rows.length ? order : null;
 }
 
 async function findUserByEmail(email) {
