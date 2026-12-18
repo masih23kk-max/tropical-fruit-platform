@@ -18,10 +18,15 @@ fi
 umask 077
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$"
 DEST="$BACKUP_DIR/tropical-postgres-$STAMP.dump"
 TEMP="$DEST.partial"
-trap 'rm -f "$TEMP"' EXIT
+LOCKDIR="$BACKUP_DIR/.pg-backup.lock"
+if ! mkdir "$LOCKDIR" 2>/dev/null; then
+  echo "ERROR: Another backup appears to be running (lock: $LOCKDIR)." >&2
+  exit 4
+fi
+trap 'rm -f "$TEMP"; rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
 
 command -v pg_dump >/dev/null || { echo "ERROR: pg_dump is required." >&2; exit 3; }
 command -v pg_restore >/dev/null || { echo "ERROR: pg_restore is required." >&2; exit 3; }
@@ -31,6 +36,7 @@ pg_dump --dbname="$DATABASE_URL" --format=custom --no-owner --no-acl --file="$TE
 pg_restore --list "$TEMP" >/dev/null
 mv "$TEMP" "$DEST"
 sha256sum "$DEST" > "$DEST.sha256"
+sha256sum --check "$DEST.sha256" >/dev/null
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'tropical-postgres-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'tropical-postgres-*.dump.sha256' -mtime "+$RETENTION_DAYS" -print -delete
 echo "Backup created and validated: $DEST"
