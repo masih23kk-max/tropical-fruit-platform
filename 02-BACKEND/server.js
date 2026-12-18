@@ -55,7 +55,7 @@ app.post("/api/v1/auth/login", loginLimiter, async (req,res)=>{
  const accessToken=issueToken(user,secret);
  res.json({accessToken,tokenType:"Bearer",expiresIn:28800,user:{id:user.id,email:user.email,role:user.role,...(user.storeId?{storeId:user.storeId}:{})}});
 });
-app.get("/api/v1/stores", async (req,res)=>{
+app.get("/api/v1/stores", authenticate, requireRole("owner_admin"), async (req,res)=>{
  const persisted=await database.listStores();
  res.json(persisted || [...stores.values()].map(({id,name,slug,active})=>({id,name,slug,active})));
 });
@@ -116,6 +116,11 @@ app.post("/api/v1/orders",async (req,res)=>{
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
  if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
  if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
+ const customerName=customer.name.trim(), customerPhone=customer.phone.trim();
+ if(customerName.length<2||customerName.length>120)return error(res,400,"نام مشتری باید بین ۲ تا ۱۲۰ کاراکتر باشد");
+ if(customerPhone.length<7||customerPhone.length>30||!/^[0-9۰-۹٠-٩+()\-\s]+$/.test(customerPhone))return error(res,400,"شماره تماس مشتری معتبر نیست");
+ if(!Array.isArray(decorationIds)||decorationIds.length>10)return error(res,400,"فهرست تزئینات معتبر نیست");
+ if(typeof note!=="string"||note.length>500)return error(res,400,"یادداشت سفارش حداکثر ۵۰۰ کاراکتر است");
  if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
  if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
  const container=containers.find(c=>c.id===containerId);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست");
@@ -127,7 +132,7 @@ app.post("/api/v1/orders",async (req,res)=>{
   const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
  }
  for(const id of decorationIds){const d=decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
- const order={id:randomUUID(),code:"TM-"+Date.now().toString().slice(-8),storeId,customer:{name:customer.name.trim(),phone:customer.phone.trim()},items:normalized,container,decorationIds,note:String(note).slice(0,500),quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
+ const order={id:randomUUID(),code:"TM-"+Date.now().toString().slice(-8),storeId,customer:{name:customerName,phone:customerPhone},items:normalized,container,decorationIds,note,quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
  if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
  orders.set(order.id,order);res.status(201).json(order);
 });
