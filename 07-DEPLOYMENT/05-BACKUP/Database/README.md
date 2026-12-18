@@ -16,7 +16,7 @@ export DATABASE_URL='postgresql://APP_USER:SECRET@DB_HOST:5432/DB_NAME'
 bash 07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /var/backups/tropical/postgres 14
 ```
 
-The script creates a timestamped custom-format dump (including a per-run suffix to avoid same-second filename collisions), validates its archive index with `pg_restore --list`, writes and verifies a SHA-256 checksum, and retains dumps for the requested number of days (default: 14). A `flock` lock file prevents concurrent runs; the kernel releases the lock automatically when the process exits, including after an abrupt termination. Failed or incomplete dump files are not promoted to final backups.
+The script creates a timestamped custom-format dump (including a per-run suffix to avoid same-second filename collisions), validates its archive index with `pg_restore --list`, verifies a staged SHA-256 checksum before promoting the dump and checksum files, and retains dumps for the requested number of days (default: 14). A `flock` lock file prevents concurrent runs; the kernel releases the lock automatically when the process exits, including after an abrupt termination. Failed or incomplete dump files are not promoted to final backups.
 
 ## systemd timer example (VPS)
 
