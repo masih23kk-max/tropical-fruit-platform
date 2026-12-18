@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "02-BACKEND/**"
+      - "01-FRONTEND/**"
       - "07-DEPLOYMENT/Build/**"
       - "07-DEPLOYMENT/05-BACKUP/Database/**"
       - "07-DEPLOYMENT/Server/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "02-BACKEND/**"
+      - "01-FRONTEND/**"
       - "07-DEPLOYMENT/Build/**"
       - "07-DEPLOYMENT/05-BACKUP/Database/**"
       - "07-DEPLOYMENT/Server/**"
