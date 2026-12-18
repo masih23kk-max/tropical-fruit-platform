@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { createHmac } = require("node:crypto");
 
 process.env.JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
+process.env.CORS_ORIGIN = "https://shop.example, https://admin.example";
 const app = require("../server");
 
 let server;
@@ -29,12 +30,13 @@ function tokenWithRawHeader(headerValue) {
   return header + "." + payload + "." + signature;
 }
 
-async function request(path, { method = "GET", body, jwt } = {}) {
+async function request(path, { method = "GET", body, jwt, origin } = {}) {
   const response = await fetch(baseUrl + path, {
     method,
     headers: {
       ...(body === undefined ? {} : { "content-type": "application/json" }),
       ...(jwt ? { authorization: "Bearer " + jwt } : {}),
+      ...(origin ? { origin } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -50,6 +52,20 @@ before(async () => {
 
 after(async () => {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+});
+
+test("CORS allows configured origins and excludes untrusted origins", async () => {
+  const shop = await request("/health", { origin: "https://shop.example" });
+  assert.equal(shop.response.status, 200);
+  assert.equal(shop.response.headers.get("access-control-allow-origin"), "https://shop.example");
+
+  const admin = await request("/health", { origin: "https://admin.example" });
+  assert.equal(admin.response.status, 200);
+  assert.equal(admin.response.headers.get("access-control-allow-origin"), "https://admin.example");
+
+  const untrusted = await request("/health", { origin: "https://evil.example" });
+  assert.equal(untrusted.response.status, 200);
+  assert.equal(untrusted.response.headers.get("access-control-allow-origin"), null);
 });
 
 test("catalog endpoint is public and returns configured product groups", async () => {
