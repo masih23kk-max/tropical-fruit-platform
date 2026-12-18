@@ -17,6 +17,10 @@ for arg in "$@"; do
 done
 if [[ "${MOCK_PG_DUMP_FAIL:-0}" == "1" ]]; then echo "simulated pg_dump failure" >&2; exit 7; fi
 [[ -n "$out" ]] || { echo "missing --file" >&2; exit 2; }
+if [[ -n "${MOCK_PG_DUMP_STARTED:-}" && -n "${MOCK_PG_DUMP_RELEASE:-}" ]]; then
+  : > "$MOCK_PG_DUMP_STARTED"
+  while [[ ! -e "$MOCK_PG_DUMP_RELEASE" ]]; do sleep 0.05; done
+fi
 printf 'mock PostgreSQL custom archive\ncontents-for-integrity-test\n' > "$out"
 MOCK
 cat > "$MOCK_BIN/pg_restore" <<'MOCK'
