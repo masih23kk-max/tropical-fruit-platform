@@ -41,10 +41,10 @@ const decorations = [
 ];
 const statuses = ["pending","preparing","ready","completed","cancelled"];
 const storeCatalogs = new Map();
-const defaultCatalog = { fruits: catalog, containers, decorations, currency: "IRR" };
+const defaultCatalog = { fruits: catalog, containers, decorations, currency: "IRR" };\nfunction normalizeCatalogAvailability(value) {\n const result=JSON.parse(JSON.stringify(value));\n for(const group of ["fruits","containers","decorations"]) for(const item of result[group]) if(typeof item.active!=="boolean") item.active=true;\n return result;\n}
 async function catalogForStore(storeId) {
  const persisted=database.isEnabled() ? await database.getStoreCatalog(storeId) : storeCatalogs.get(storeId);
- return persisted || JSON.parse(JSON.stringify(defaultCatalog));
+ return normalizeCatalogAvailability(persisted || defaultCatalog);
 }
 function canAccessStoreCatalog(req,storeId) {
  return req.auth.role==="owner_admin" || (req.auth.role==="store_admin" && req.auth.storeId===storeId);
@@ -73,10 +73,15 @@ app.put("/api/v1/stores/:storeId/catalog/prices", authenticate, async (req,res)=
  const groups={fruits:current.fruits,containers:current.containers,decorations:current.decorations};
  for(const [key,value] of entries){
   const [group,id,...extra]=key.split(".");
-  if(extra.length || !groups[group] || !groups[group].some(item=>item.id===id) || !Number.isSafeInteger(value) || value<1 || value>1000000000)
-   return error(res,400,"شناسه یا مبلغ قیمت نامعتبر است");
+  const item=groups[group]?.find(entry=>entry.id===id);
+  const update=typeof value==="number" ? {price:value} : value;
+  if(extra.length || !item || !update || typeof update!=="object" || Array.isArray(update) ||
+     !Number.isSafeInteger(update.price) || update.price<1 || update.price>1000000000 ||
+     (update.name!==undefined && (typeof update.name!=="string" || update.name.trim().length<1 || update.name.trim().length>100)) ||
+     (update.active!==undefined && typeof update.active!=="boolean"))
+   return error(res,400,"شناسه، نام، وضعیت یا مبلغ کاتالوگ نامعتبر است");
  }
- for(const [key,value] of entries){const [group,id]=key.split(".");groups[group].find(item=>item.id===id).price=value;}
+ for(const [key,value] of entries){const [group,id]=key.split(".");const item=groups[group].find(entry=>entry.id===id);const update=typeof value==="number"?{price:value}:value;item.price=update.price;if(update.name!==undefined)item.name=update.name.trim();if(update.active!==undefined)item.active=update.active;}
  if(database.isEnabled())await database.saveStoreCatalog(storeId,current);else storeCatalogs.set(storeId,current);
  res.json(current);
 });
@@ -205,16 +210,16 @@ app.post("/api/v1/orders", authenticate, async (req,res)=>{
  if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
  if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
  const storeCatalog=await catalogForStore(storeId);
- const container=storeCatalog.containers.find(c=>c.id===containerId);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست");
+ const container=storeCatalog.containers.find(c=>c.id===containerId && c.active!==false);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست یا غیرفعال است");
  let subtotal=container.price;
  const normalized=[];
  for(const item of items){
   if(!item || typeof item!=="object" || Array.isArray(item))return error(res,400,"ساختار آیتم سفارش معتبر نیست");
-  const fruit=storeCatalog.fruits.find(f=>f.id===item.fruitId);
+  const fruit=storeCatalog.fruits.find(f=>f.id===item.fruitId && f.active!==false);
   if(!fruit||!Number.isInteger(item.grams)||item.grams<50||item.grams>5000)return error(res,400,"آیتم میوه یا وزن معتبر نیست");
   const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
  }
- for(const id of decorationIds){const d=storeCatalog.decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
+ for(const id of decorationIds){const d=storeCatalog.decorations.find(x=>x.id===id && x.active!==false);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست یا غیرفعال است");subtotal+=d.price}
  const order={id:randomUUID(),code:"TM-"+randomUUID().replace(/-/g,"").slice(0,12).toUpperCase(),storeId,customer:{name:customerName,phone:customerPhone},items:normalized,container,decorationIds,note,quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
  if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
  orders.set(order.id,order);res.status(201).json(order);
