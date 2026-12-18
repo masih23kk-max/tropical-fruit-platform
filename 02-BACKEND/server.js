@@ -175,7 +175,8 @@ app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
 });
 app.get("/api/v1/stores/:storeId/customers", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به مشتریان این فروشگاه مجاز نیست");
- const persisted=await database.listCustomers(req.params.storeId);
+ const page=pagination(req);if(!page)return error(res,400,"پارامترهای صفحه‌بندی معتبر نیستند (limit: 1..100, offset: 0+)");
+ const persisted=await database.listCustomers(req.params.storeId,page.limit,page.offset);
  if(persisted)return res.json(persisted);
  const grouped=new Map();
  for(const order of orders.values()){
@@ -186,7 +187,7 @@ app.get("/api/v1/stores/:storeId/customers", authenticate, async (req,res)=>{
   if(order.createdAt>customer.lastOrderAt){customer.name=order.customer.name;customer.lastOrderAt=order.createdAt;}
   grouped.set(phone,customer);
  }
- res.json([...grouped.values()].sort((a,b)=>b.lastOrderAt.localeCompare(a.lastOrderAt)));
+ res.json([...grouped.values()].sort((a,b)=>b.lastOrderAt.localeCompare(a.lastOrderAt)).slice(page.offset,page.offset+page.limit));
 });
 app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به گزارش این فروشگاه مجاز نیست");
