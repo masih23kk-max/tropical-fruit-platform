@@ -71,6 +71,13 @@ jobs:
           sudo touch /etc/tropical-modern/api.env /opt/tropical-modern/02-BACKEND/server.js
           sudo cp 07-DEPLOYMENT/Server/tropical-modern-api.service.example /etc/systemd/system/tropical-modern-api.service
           sudo systemd-analyze verify /etc/systemd/system/tropical-modern-api.service
+      - name: Validate PostgreSQL backup systemd units
+        run: |
+          sudo mkdir -p /opt/tropical-modern/07-DEPLOYMENT/05-BACKUP/Database /var/backups/tropical/postgres
+          sudo touch /opt/tropical-modern/07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /etc/tropical-modern/backup.env
+          sudo cp 07-DEPLOYMENT/05-BACKUP/Database/tropical-db-backup.service.example /etc/systemd/system/tropical-db-backup.service
+          sudo cp 07-DEPLOYMENT/05-BACKUP/Database/tropical-db-backup.timer.example /etc/systemd/system/tropical-db-backup.timer
+          sudo systemd-analyze verify /etc/systemd/system/tropical-db-backup.service /etc/systemd/system/tropical-db-backup.timer
 
   migrations-check:
     runs-on: ubuntu-latest
