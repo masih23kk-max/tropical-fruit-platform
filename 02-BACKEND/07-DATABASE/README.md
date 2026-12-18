@@ -7,7 +7,7 @@ The API uses PostgreSQL when `DATABASE_URL` is set. Otherwise, it deliberately u
 1. Create a PostgreSQL database and a dedicated application role with least-privilege access.
 2. Configure `DATABASE_URL` in the deployment environment (do not commit credentials).
 3. Set `DATABASE_SSL=true` when the provider requires TLS. The adapter verifies the server certificate.
-4. Apply `001-initial-schema.sql`, then `002-auth-users.sql` and `003-auth-version.sql` in order to the database using your migration process or `psql`.
+4. Apply `001-initial-schema.sql`, then `002-auth-users.sql`, `003-auth-version.sql`, and `004-store-catalog.sql` in order to the database using your migration process or `psql`.
 5. Deploy the API and verify `GET /health`, then exercise store creation and order creation with valid JWTs.
 6. Back up the database and test restore procedures before production use.
 
@@ -15,6 +15,7 @@ The API uses PostgreSQL when `DATABASE_URL` is set. Otherwise, it deliberately u
 
 - `stores`: store identity, unique slug, active state and creation timestamp.
 - `orders`: indexed store/status/date fields plus the order snapshot in JSONB. Prices and totals are integer IRR.
+- `store_catalogs`: one JSONB catalog per store, with configurable IRR prices and an update timestamp.
 
 The adapter uses parameterized SQL for values. Schema changes should be added as new numbered migrations; do not edit an already-applied migration in a live environment.
 
@@ -24,9 +25,11 @@ The adapter uses parameterized SQL for values. Schema changes should be added as
 - `DATABASE_SSL`: set to `true` for TLS with certificate verification.
 - `DB_POOL_MAX`: pool size (default 10).
 
+Store managers retrieve their own catalog via `GET /api/v1/stores/:storeId/catalog` and update prices via `PUT /api/v1/stores/:storeId/catalog/prices`. The API restricts edits to the authenticated manager's own store and validates positive integer IRR amounts.
+
 ## Admin authentication
 
-Migrations `002-auth-users.sql` and `003-auth-version.sql` create admin accounts and the token-version field. Apply in numeric order.
+Migrations `002-auth-users.sql` and `003-auth-version.sql` create admin accounts and the token-version field; `004-store-catalog.sql` enables per-store catalog persistence. Apply in numeric order.
 
 Create the first owner account once, using secrets injected into the environment (do not commit credentials):
 
