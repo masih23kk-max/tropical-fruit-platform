@@ -167,7 +167,7 @@ app.post("/api/v1/orders",async (req,res)=>{
   const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
  }
  for(const id of decorationIds){const d=decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
- const order={id:randomUUID(),code:"TM-"+Date.now().toString().slice(-8),storeId,customer:{name:customerName,phone:customerPhone},items:normalized,container,decorationIds,note,quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
+ const order={id:randomUUID(),code:"TM-"+randomUUID().replace(/-/g,"").slice(0,12).toUpperCase(),storeId,customer:{name:customerName,phone:customerPhone},items:normalized,container,decorationIds,note,quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
  if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
  orders.set(order.id,order);res.status(201).json(order);
 });
