@@ -467,3 +467,33 @@ test("authentication rejects invalid role and missing store scope claims", async
   assert.equal(scopedOwner.response.status, 401);
   assert.equal(scopedOwner.data.error, "توکن منقضی یا نامعتبر است");
 });
+
+
+test("order phone validation accepts Persian and Arabic numerals and rejects invalid characters", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Phone Validation Store", slug: "phone-validation-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+  const manager = token({ role: "store_admin", storeId: store.data.id });
+  const validPhones = ["۰۹۱۲۳۴۵۶۷۸", "٠٩١٢٣٤٥٦٧٨", "+98 (912) 345-6789"];
+  for (const phone of validPhones) {
+    const result = await request("/api/v1/orders", {
+      method: "POST", jwt: manager, body: {
+        storeId: store.data.id, customer: { name: "Phone Test Customer", phone },
+        items: [{ fruitId: "banana", grams: 100 }], containerId: "classic",
+      },
+    });
+    assert.equal(result.response.status, 201, phone);
+  }
+  const invalidPhones = ["123456", "phone-0912345678", "0912345678!".repeat(4)];
+  for (const phone of invalidPhones) {
+    const result = await request("/api/v1/orders", {
+      method: "POST", jwt: manager, body: {
+        storeId: store.data.id, customer: { name: "Phone Test Customer", phone },
+        items: [{ fruitId: "banana", grams: 100 }], containerId: "classic",
+      },
+    });
+    assert.equal(result.response.status, 400, phone);
+  }
+});
