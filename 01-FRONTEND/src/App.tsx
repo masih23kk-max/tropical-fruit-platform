@@ -150,7 +150,7 @@ export default function App(): React.ReactElement {
       {user&&<div className="row"><span className="muted">{user.email} · {user.role==="owner_admin"?"مدیر کل":"مدیر فروشگاه"}</span><button className="btn quiet" onClick={logout}>خروج</button></div>}
     </header>
     {error&&<div className="notice error" role="alert">{error}</div>}{message&&<div className="notice" role="status">{message}</div>}
-    {!user?<section className="panel login"><h2 style={{margin:"0 0 8px",fontSize:19}}>ورود مدیر کل</h2><p className="muted">برای مدیریت فروشگاه‌ها و حساب مدیران وارد شوید.</p>
+    {!user?<section className="panel login"><h2 style={{margin:"0 0 8px",fontSize:19}}>ورود مدیر سیستم</h2><p className="muted">ورود امن برای مدیر کل پلتفرم یا مدیر مجموعه فروشگاهی؛ مشتریان برای ثبت سفارش حضوری حساب کاربری ندارند.</p>
       <form onSubmit={login}><div className="field"><label htmlFor="email">ایمیل</label><input id="email" type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="owner@example.com"/></div>
       <div className="field"><label htmlFor="password">گذرواژه</label><input id="password" type="password" autoComplete="current-password" minLength={12} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="حداقل ۱۲ کاراکتر"/></div>
       <button className="btn primary" style={{width:"100%",marginTop:8}} disabled={busy}>{busy?"در حال ورود…":"ورود امن به پنل"}</button></form>
