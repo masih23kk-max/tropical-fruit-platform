@@ -1,0 +1,76 @@
+# Tropical Modern API — v1 contract
+
+Base path: `/api/v1`  
+Health probe: `GET /health`  
+Currency: IRR (prices are integer rials).
+
+> Current implementation note: stores and orders are held in process memory. They are lost on restart and are not shared across instances. Do not deploy as production storage until a persistent database adapter, authentication, and authorization are in place.
+
+## Catalog
+
+### `GET /catalog`
+Returns `{ fruits, containers, decorations, currency }`. The server catalog is authoritative for prices; clients must not submit prices.
+
+## Stores
+
+### `GET /stores`
+Returns the registered stores.
+
+### `POST /stores`
+Request:
+```json
+{ "name": "Tropical Shop", "slug": "tropical-shop" }
+```
+Slug must match `^[a-z0-9-]{2,30}$`; duplicate slugs return `409`.
+
+### `GET /stores/:storeId/orders`
+Returns orders for the given store. Authentication and store-level authorization are not implemented yet.
+
+## Orders
+
+### `POST /orders`
+Request:
+```json
+{
+  "storeId": "store-uuid",
+  "customer": { "name": "Customer", "phone": "09123456789" },
+  "items": [{ "fruitId": "mango", "grams": 500 }],
+  "containerId": "classic",
+  "decorationIds": ["ribbon"],
+  "quantity": 1,
+  "note": "Optional message"
+}
+```
+
+Validation:
+- Store must exist; customer name and phone must be strings.
+- 1–20 fruit line items; each grams value is an integer from 50 to 5000.
+- Quantity is an integer from 1 to 10.
+- Container and decoration IDs must be selected from the server catalog.
+- Price is calculated server-side from catalog prices.
+
+Successful creation returns `201` and an order with `status: "pending"`.
+
+### `PATCH /orders/:orderId/status`
+Request: `{ "status": "preparing" }`
+
+Allowed transitions:
+- `pending → preparing | cancelled`
+- `preparing → ready | cancelled`
+- `ready → completed`
+- `completed` and `cancelled` are terminal.
+
+Invalid transitions return `409`.
+
+## Common errors
+
+Errors use `{ "error": "Persian message" }`. Typical status codes: `400` invalid input, `404` missing store/order, `409` conflict, `429` rate limit, `500` unexpected server error.
+
+## Production readiness backlog
+
+- Replace in-memory Maps with a durable database and migrations.
+- Add authentication and role-based/store-scoped authorization for store and order routes.
+- Validate and normalize phone numbers and request schemas.
+- Add pagination and filtering to order listing.
+- Add automated integration tests and CI checks.
+- Configure CORS with explicit trusted origins in deployment.
