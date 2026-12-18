@@ -86,7 +86,7 @@ async function run() {
     assert.equal(changed.data.status, status);
   }
 
-  const list = await call(`/api/v1/stores/${storeId}/orders`, { token: manager });
+  const list = await call(`/api/v1/stores/${storeId}/orders`, { token: managerRelogin.data.accessToken });
   assert.equal(list.status, 200);
   assert.equal(list.data.length, 1);
 
