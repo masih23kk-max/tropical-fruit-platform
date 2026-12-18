@@ -141,7 +141,10 @@ app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>
   daily.set(day,(daily.get(day)||0)+(Number(order.total)||0));
  }
  const validCount=list.length-counts.cancelled;
- res.json({orderCount:list.length,activeOrderCount:validCount,cancelledOrderCount:counts.cancelled,revenue,averageOrderValue:validCount?Math.round(revenue/validCount):0,statusCounts:counts,dailyRevenue:[...daily.entries()].sort(([a],[b])=>a.localeCompare(b)).slice(-7).map(([date,total])=>({date,total}))});
+ const today=new Date();
+ const firstDay=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-6*24*60*60*1000).toISOString().slice(0,10);
+ const dailyRevenue=[...daily.entries()].filter(([date])=>date>=firstDay).sort(([a],[b])=>a.localeCompare(b)).map(([date,total])=>({date,total}));
+ res.json({orderCount:list.length,activeOrderCount:validCount,cancelledOrderCount:counts.cancelled,revenue,averageOrderValue:validCount?Math.round(revenue/validCount):0,statusCounts:counts,dailyRevenue});
 });
 app.post("/api/v1/orders",async (req,res)=>{
  const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
