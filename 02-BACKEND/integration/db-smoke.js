@@ -51,10 +51,27 @@ async function run() {
   assert.equal(managerLogin.status, 200);
   const manager = managerLogin.data.accessToken;
 
-  assert.equal((await call("/api/v1/stores/unrelated-store/orders", { token: manager })).status, 403);
+  const deactivated = await call(`/api/v1/admins/${managerCreated.data.id}/active`, {
+    method: "PATCH", token: owner, body: { active: false },
+  });
+  assert.equal(deactivated.status, 200, "owner can deactivate manager");
+  assert.equal((await call(`/api/v1/stores/${storeId}/orders`, { token: manager })).status, 401,
+    "deactivation revokes manager's active token");
+
+  const reactivated = await call(`/api/v1/admins/${managerCreated.data.id}/active`, {
+    method: "PATCH", token: owner, body: { active: true },
+  });
+  assert.equal(reactivated.status, 200);
+  const managerRelogin = await call("/api/v1/auth/login", {
+    method: "POST", body: { email: managerEmail, password: managerPassword },
+  });
+  assert.equal(managerRelogin.status, 200, "reactivated manager can sign in");
+  const managerToken = managerRelogin.data.accessToken;
+
+  assert.equal((await call("/api/v1/stores/unrelated-store/orders", { token: managerToken })).status, 403);
 
   const order = await call("/api/v1/orders", {
-    method: "POST", token: manager,
+    method: "POST", token: managerToken,
     body: { storeId, customer: { name: "DB Smoke Customer", phone: "09120000000" },
       items: [{ fruitId: "apple", grams: 200 }], containerId: "classic" },
   });
@@ -63,7 +80,7 @@ async function run() {
 
   for (const status of ["preparing", "ready", "completed"]) {
     const changed = await call(`/api/v1/orders/${order.data.id}/status`, {
-      method: "PATCH", token: manager, body: { status },
+      method: "PATCH", token: managerToken, body: { status },
     });
     assert.equal(changed.status, 200);
     assert.equal(changed.data.status, status);
@@ -72,6 +89,18 @@ async function run() {
   const list = await call(`/api/v1/stores/${storeId}/orders`, { token: manager });
   assert.equal(list.status, 200);
   assert.equal(list.data.length, 1);
+
+  const rotatedPassword = randomBytes(24).toString("base64url");
+  const passwordChange = await call("/api/v1/auth/password", {
+    method: "POST", token: owner,
+    body: { currentPassword: password, newPassword: rotatedPassword },
+  });
+  assert.equal(passwordChange.status, 200, "owner can rotate password with persistent account");
+  assert.equal((await call("/api/v1/stores", { token: owner })).status, 401,
+    "password rotation revokes prior owner token");
+  assert.equal((await call("/api/v1/auth/login", {
+    method: "POST", body: { email, password: rotatedPassword },
+  })).status, 200, "owner can log in using rotated password");
 
   console.log("PostgreSQL-backed API smoke checks passed.");
 }
