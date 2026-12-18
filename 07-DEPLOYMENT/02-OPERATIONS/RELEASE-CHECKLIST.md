@@ -8,6 +8,7 @@ Use this checklist for every release of the in-store POS. A release is not produ
 - [ ] Review security-sensitive changes (authentication, authorization/store scope, customer data, orders, payments, secrets, database migrations).
 - [ ] Confirm CI checks passed for the exact release commit.
 - [ ] Review migration forward-compatibility and rollback implications; ensure a fresh verified backup exists before production migration.
+- [ ] Apply migrations with `07-DEPLOYMENT/Build/apply-migrations.sh`; each migration file runs in its own transaction. A failed file is rolled back, but already completed earlier migration files remain applied.
 - [ ] Confirm runtime environment variables and provider secrets are set; never store real values in Git.
 - [ ] Confirm release notes and rollback target are recorded.
 
