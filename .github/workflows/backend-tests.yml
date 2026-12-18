@@ -78,7 +78,7 @@ jobs:
         run: npm --prefix 02-BACKEND install
       - name: Generate isolated test credentials
         run: |
-          python3 -c 'import os,secrets; f=open(os.environ["GITHUB_ENV"],"a"); f.write("BOOTSTRAP_OWNER_EMAIL=smoke-owner@example.com\\nBOOTSTRAP_OWNER_PASSWORD="+secrets.token_hex(24)+"\\nJWT_SECRET="+secrets.token_hex(32)+"\\n"); f.close()'
+          python3 -c 'import os,secrets; f=open(os.environ["GITHUB_ENV"],"a"); f.write("BOOTSTRAP_OWNER_EMAIL=smoke-owner@example.com"+chr(10)+"BOOTSTRAP_OWNER_PASSWORD="+secrets.token_hex(24)+chr(10)+"JWT_SECRET="+secrets.token_hex(32)+chr(10)); f.close()'
       - name: Bootstrap isolated owner
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
