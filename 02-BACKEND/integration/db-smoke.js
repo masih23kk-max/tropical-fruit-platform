@@ -90,6 +90,29 @@ async function run() {
   assert.equal(list.status, 200);
   assert.equal(list.data.length, 1);
 
+
+  // Regression guard: sales summary must aggregate beyond the default 100-row order page.
+  const { randomUUID } = require("node:crypto");
+  for (let index = 0; index < 101; index += 1) {
+    const id = randomUUID();
+    const synthetic = {
+      id, code: "TM-" + randomBytes(6).toString("hex").toUpperCase(), storeId,
+      customer: { name: "DB Report Test", phone: "09120000999" },
+      items: [{ fruitId: "apple", name: "سیب", grams: 100, price: 15000 }],
+      container: { id: "classic", name: "ظرف چوبی کلاسیک", price: 450000 },
+      decorationIds: [], note: "", quantity: 1, total: 465000, status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    await database.insertOrder(synthetic);
+  }
+  const report = await call(`/api/v1/stores/${storeId}/reports/sales`, { token: managerToken });
+  assert.equal(report.status, 200);
+  assert.equal(report.data.orderCount, 102, "report includes the completed order and 101 additional orders");
+  assert.equal(report.data.activeOrderCount, 102);
+  assert.equal(report.data.revenue, 47_430_000, "report sums revenue across all orders, not just first page");
+  assert.equal(report.data.statusCounts.completed, 1);
+  assert.equal(report.data.statusCounts.pending, 101);
+
   const rotatedPassword = randomBytes(24).toString("base64url");
   const passwordChange = await call("/api/v1/auth/password", {
     method: "POST", token: owner,
