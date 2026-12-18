@@ -44,6 +44,17 @@ if find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.partial' | grep -q .; then
 fi
 echo "PASS: backup execution, archive check, checksum, and cleanup."
 
+# Retention removes expired archive/checksum pairs while keeping fresh backups.
+expired="$BACKUP_DIR/tropical-postgres-expired.dump"
+printf 'expired mock archive\\n' > "$expired"
+printf '%s  %s\\n' "$(sha256sum "$expired" | cut -d ' ' -f 1)" "$(basename "$expired")" > "$expired.sha256"
+touch -d "15 days ago" "$expired" "$expired.sha256"
+PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" \
+  bash "$SCRIPT_DIR/pg-backup.sh" "$BACKUP_DIR" 14
+[[ ! -e "$expired" && ! -e "$expired.sha256" ]] || { echo "Retention failed to remove expired dump/checksum pair." >&2; exit 1; }
+[[ -e "$dump" && -e "$dump.sha256" ]] || { echo "Retention removed a fresh backup." >&2; exit 1; }
+echo "PASS: retention prunes expired dumps and paired checksums only."
+
 FAIL_DIR="$WORK/failing-backups"
 mkdir -p "$FAIL_DIR"
 set +e
