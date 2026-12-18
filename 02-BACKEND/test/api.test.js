@@ -227,3 +227,22 @@ test("owner-only store-admin management routes enforce authorization", async () 
   });
   assert.equal(ownerActivation.response.status, 503);
 });
+
+
+test("pickup order codes remain distinct across rapid order creation", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Code Store", slug: "code-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+  const codes = await Promise.all(Array.from({ length: 12 }, () => request("/api/v1/orders", {
+    method: "POST", body: {
+      storeId: store.data.id, customer: { name: "Pickup Customer", phone: "09120000000" },
+      items: [{ fruitId: "apple", grams: 100 }], containerId: "classic",
+    },
+  })));
+  for (const result of codes) assert.equal(result.response.status, 201);
+  const orderCodes = codes.map(result => result.data.code);
+  assert.equal(new Set(orderCodes).size, orderCodes.length);
+  assert.ok(orderCodes.every(code => /^TM-[A-F0-9]{12}$/.test(code)));
+});
