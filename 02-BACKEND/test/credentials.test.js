@@ -49,3 +49,13 @@ test("password verification rejects malformed stored hashes safely", () => {
   assert.equal(verifyPassword("a-unique-strong-password", credentials.salt, "not-a-hex-hash"), false);
   assert.equal(verifyPassword(null, credentials.salt, credentials.hash), false);
 });
+
+
+test("password length boundaries are enforced", () => {
+  const minimum = hashPassword("123456789012");
+  assert.equal(verifyPassword("123456789012", minimum.salt, minimum.hash), true);
+  assert.throws(() => hashPassword("x".repeat(11)), /12/);
+  const maximum = hashPassword("x".repeat(1024));
+  assert.equal(verifyPassword("x".repeat(1024), maximum.salt, maximum.hash), true);
+  assert.throws(() => hashPassword("x".repeat(1025)), /1024/);
+});
