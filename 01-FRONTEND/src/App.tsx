@@ -43,8 +43,21 @@ h1{font-size:23px;margin:0}.sub{color:#a7b0d1;font-size:12px;margin-top:7px}.pan
 `;
 
 export default function App(): React.ReactElement {
-  const [token, setToken] = useState("");
-  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string>(() => {
+    try { return window.sessionStorage.getItem("tropical.accessToken") || ""; }
+    catch { return ""; }
+  });
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      const raw = window.sessionStorage.getItem("tropical.user");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as User;
+      if (!parsed || typeof parsed.id !== "string" || typeof parsed.email !== "string" ||
+          (parsed.role !== "owner_admin" && parsed.role !== "store_admin") ||
+          (parsed.role === "store_admin" && typeof parsed.storeId !== "string")) return null;
+      return parsed;
+    } catch { return null; }
+  });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [stores, setStores] = useState<Store[]>([]);
@@ -77,6 +90,20 @@ export default function App(): React.ReactElement {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  useEffect(() => {
+    try {
+      if (token && user) {
+        window.sessionStorage.setItem("tropical.accessToken", token);
+        window.sessionStorage.setItem("tropical.user", JSON.stringify(user));
+      } else {
+        window.sessionStorage.removeItem("tropical.accessToken");
+        window.sessionStorage.removeItem("tropical.user");
+      }
+    } catch {
+      // Storage may be disabled; authentication remains available for this in-memory session.
+    }
+  }, [token, user]);
 
   const refreshStores = useCallback(async (auth: string) => {
     const data = await call<Store[]>("/api/v1/stores", auth);
