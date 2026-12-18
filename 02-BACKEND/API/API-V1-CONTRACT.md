@@ -74,3 +74,10 @@ Errors use `{ "error": "Persian message" }`. Typical status codes: `400` invalid
 - Add pagination and filtering to order listing.
 - Add automated integration tests and CI checks.
 - Configure CORS with explicit trusted origins in deployment.
+
+## Admin login
+
+- `POST /api/v1/auth/login` — public, rate-limited; accepts `email` and `password`.
+- Successful response includes `accessToken`, `tokenType: "Bearer"`, `expiresIn: 28800`, and the minimally exposed account profile.
+- Invalid credentials return a generic `401`; invalid request shapes return `400`. Database or JWT configuration gaps return `503`.
+- Admin-only routes use the bearer JWT; store-admin claims are restricted to their assigned `storeId`.
