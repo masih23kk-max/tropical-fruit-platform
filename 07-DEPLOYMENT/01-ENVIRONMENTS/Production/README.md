@@ -30,7 +30,7 @@ A starter Nginx configuration is available at `07-DEPLOYMENT/Server/nginx-tropic
    - `NODE_ENV=production`
    - `PORT` to the platform's assigned port (commonly 4000 locally).
    - `DATABASE_URL` to the PostgreSQL connection string.
-   - `DATABASE_SSL=true` when the database requires TLS; retain certificate verification.
+   - `DATABASE_SSL=true` when the database requires TLS; retain certificate verification. Set `DATABASE_SSL_CA_FILE` to a readable provider CA bundle path when the database uses a private CA; the application and preflight verify the server certificate.
    - `DB_POOL_MAX` according to the database's connection capacity.
    - `JWT_SECRET` to a cryptographically random secret with at least 32 characters.
    - `CORS_ORIGIN` to the exact browser origin(s), without wildcard access.
