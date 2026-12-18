@@ -123,6 +123,49 @@ test("owner can create a store; store admin scope protects its orders", async ()
   assert.deepEqual(matchingScope.data, []);
 });
 
+test("store catalog prices are isolated by store and used for server-side order totals", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Catalog Store", slug: "catalog-shop" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+  const storeId = store.data.id;
+  const manager = token({ role: "store_admin", storeId });
+  const otherStoreManager = token({ role: "store_admin", storeId: "another-store" });
+
+  const initial = await request("/api/v1/stores/" + storeId + "/catalog", { jwt: manager });
+  assert.equal(initial.response.status, 200);
+  assert.equal(initial.data.currency, "IRR");
+  assert.equal(initial.data.fruits.find(item => item.id === "banana").price, 180000);
+
+  const forbiddenRead = await request("/api/v1/stores/" + storeId + "/catalog", { jwt: otherStoreManager });
+  assert.equal(forbiddenRead.response.status, 403);
+  const forbiddenWrite = await request("/api/v1/stores/" + storeId + "/catalog/prices", {
+    method: "PUT", jwt: otherStoreManager, body: { prices: { "fruits.banana": 100000 } },
+  });
+  assert.equal(forbiddenWrite.response.status, 403);
+
+  const invalidPrice = await request("/api/v1/stores/" + storeId + "/catalog/prices", {
+    method: "PUT", jwt: manager, body: { prices: { "fruits.banana": 0 } },
+  });
+  assert.equal(invalidPrice.response.status, 400);
+
+  const updated = await request("/api/v1/stores/" + storeId + "/catalog/prices", {
+    method: "PUT", jwt: manager, body: { prices: { "fruits.banana": 100000 } },
+  });
+  assert.equal(updated.response.status, 200);
+  assert.equal(updated.data.fruits.find(item => item.id === "banana").price, 100000);
+
+  const order = await request("/api/v1/orders", {
+    method: "POST", jwt: manager, body: {
+      storeId, customer: { name: "Catalog Customer", phone: "09120000000" },
+      items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
+    },
+  });
+  assert.equal(order.response.status, 201);
+  assert.equal(order.data.total, 500000);
+});
+
 test("order creation requires manager authentication", async () => {
   const anonymous = await request("/api/v1/orders", { method: "POST", body: {} });
   assert.equal(anonymous.response.status, 401);
