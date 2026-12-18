@@ -82,4 +82,8 @@ app.patch("/api/v1/orders/:orderId/status", authenticate, (req,res)=>{
 });
 app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:"خطای داخلی سرور"})});
 const port=Number(process.env.PORT||4000);
-if (require.main === module) {\n app.listen(port,()=>console.log("Tropical Modern API listening on "+port));\n}\n\nmodule.exports = app;
+if (require.main === module) {
+ app.listen(port,()=>console.log("Tropical Modern API listening on "+port));
+}
+
+module.exports = app;
