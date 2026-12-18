@@ -3,9 +3,9 @@ import React, { useCallback, useEffect, useState } from "react";
 type User = { id: string; email: string; role: "owner_admin" | "store_admin"; storeId?: string };
 type Store = { id: string; name: string; slug: string; active: boolean; createdAt?: string };
 type StoreAdmin = { id: string; email: string; role: string; storeId: string; active: boolean; createdAt?: string };
-type Fruit = { id:string; name:string; price:number; unit:string; category:string };
-type Container = { id:string; name:string; price:number };
-type Decoration = { id:string; name:string; price:number };
+type Fruit = { id:string; name:string; price:number; unit:string; category:string; active?:boolean };
+type Container = { id:string; name:string; price:number; active?:boolean };
+type Decoration = { id:string; name:string; price:number; active?:boolean };
 type Catalog = { fruits:Fruit[]; containers:Container[]; decorations:Decoration[]; currency:string };
 type Customer = {name:string;phone:string;orderCount:number;totalSpent:number;lastOrderAt:string};
 type SalesReport = {orderCount:number;activeOrderCount:number;cancelledOrderCount:number;revenue:number;averageOrderValue:number;statusCounts:Record<Order["status"],number>;dailyRevenue:{date:string;total:number}[]};
@@ -56,6 +56,8 @@ export default function App(): React.ReactElement {
   const [error, setError] = useState("");
   const [catalog, setCatalog] = useState<Catalog|null>(null);
   const [draftPrices, setDraftPrices] = useState<Record<string,string>>({});
+  const [draftNames, setDraftNames] = useState<Record<string,string>>({});
+  const [draftActive, setDraftActive] = useState<Record<string,boolean>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [salesReport, setSalesReport] = useState<SalesReport|null>(null);
   const [orderSearch, setOrderSearch] = useState("");
@@ -78,7 +80,8 @@ export default function App(): React.ReactElement {
   }, []);
 
   useEffect(() => { if (token && user?.role === "owner_admin") refreshStores(token).catch(e => setError(e.message)); }, [token, user, refreshStores]);
-  useEffect(() => { if (user?.role === "store_admin" && user.storeId) call<Catalog>(`/api/v1/stores/${user.storeId}/catalog`,token).then(data=>{setCatalog(data);setDraftPrices(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,String(x.price)]),...data.containers.map(x=>["containers."+x.id,String(x.price)]),...data.decorations.map(x=>["decorations."+x.id,String(x.price)])]));}).catch(e => setError(e.message)); }, [user,token]);
+  useEffect(() => { if (user?.role === "store_admin" && user.storeId) call<Catalog>(`/api/v1/stores/${user.storeId}/catalog`,token).then(data=>{setCatalog(data);setDraftPrices(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,String(x.price)]),...data.containers.map(x=>["containers."+x.id,String(x.price)]),...data.decorations.map(x=>["decorations."+x.id,String(x.price)])]));setDraftNames(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,x.name]),...data.containers.map(x=>["containers."+x.id,x.name]),...data.decorations.map(x=>["decorations."+x.id,x.name])]));
+setDraftActive(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,x.active!==false]),...data.containers.map(x=>["containers."+x.id,x.active!==false]),...data.decorations.map(x=>["decorations."+x.id,x.active!==false])]));}).catch(e => setError(e.message)); }, [user,token]);
   const refreshCustomers = useCallback(async (auth:string, storeId:string) => {
     const data=await call<Customer[]>("/api/v1/stores/"+storeId+"/customers",auth);setCustomers(data);
   }, []);
@@ -94,14 +97,17 @@ export default function App(): React.ReactElement {
     + decorationIds.reduce((sum,id)=>sum+(catalog.decorations.find(d=>d.id===id)?.price||0),0))*orderQuantity : 0;
   async function saveCatalogPrices(e:React.FormEvent) {
     e.preventDefault(); if(!user?.storeId || !catalog)return;
-    const prices=Object.fromEntries(Object.entries(draftPrices).map(([key,value])=>[key,Number(value)]));
-    if(Object.values(prices).some(value=>!Number.isSafeInteger(value)||value<1||value>1000000000)){setError("قیمت‌ها باید عدد صحیح بین ۱ تا یک میلیارد ریال باشند.");return;}
+    const prices=Object.fromEntries(Object.entries(draftPrices).map(([key,value])=>[key,{price:Number(value),name:(draftNames[key]||"").trim(),active:draftActive[key]!==false}]));
+    if(Object.entries(prices).some(([key,value])=>!Number.isSafeInteger(value.price)||value.price<1||value.price>1000000000||value.name.length<1||value.name.length>100)){setError("نام هر محصول باید ۱ تا ۱۰۰ نویسه و قیمت باید عدد صحیح بین ۱ تا یک میلیارد ریال باشد.");return;}
     setBusy(true);setError("");setMessage("");
     try {
       const updated=await call<Catalog>(`/api/v1/stores/${user.storeId}/catalog/prices`,token,{method:"PUT",body:JSON.stringify({prices})});
-      setCatalog(updated);setDraftPrices(Object.fromEntries([...updated.fruits.map(x=>["fruits."+x.id,String(x.price)]),...updated.containers.map(x=>["containers."+x.id,String(x.price)]),...updated.decorations.map(x=>["decorations."+x.id,String(x.price)])]));
-      setMessage("قیمت‌های کاتالوگ فروشگاه ذخیره شد.");
-    }catch(e){setError(e instanceof Error?e.message:"ذخیره قیمت‌ها ناموفق بود");}
+      setCatalog(updated);
+      setDraftPrices(Object.fromEntries([...updated.fruits.map(x=>["fruits."+x.id,String(x.price)]),...updated.containers.map(x=>["containers."+x.id,String(x.price)]),...updated.decorations.map(x=>["decorations."+x.id,String(x.price)])]));
+      setDraftNames(Object.fromEntries([...updated.fruits.map(x=>["fruits."+x.id,x.name]),...updated.containers.map(x=>["containers."+x.id,x.name]),...updated.decorations.map(x=>["decorations."+x.id,x.name])])); 
+      setDraftActive(Object.fromEntries([...updated.fruits.map(x=>["fruits."+x.id,x.active!==false]),...updated.containers.map(x=>["containers."+x.id,x.active!==false]),...updated.decorations.map(x=>["decorations."+x.id,x.active!==false])])); 
+      setMessage("نام، قیمت و وضعیت کاتالوگ فروشگاه ذخیره شد.");
+    }catch(e){setError(e instanceof Error?e.message:"ذخیره کاتالوگ ناموفق بود");}
     finally{setBusy(false);}
   }
   async function submitOrder(e:React.FormEvent) {
