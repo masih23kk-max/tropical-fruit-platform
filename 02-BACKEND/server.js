@@ -186,7 +186,7 @@ app.patch("/api/v1/orders/:orderId/status", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==order.storeId))return error(res,403,"دسترسی به این سفارش مجاز نیست");
  const {status}=req.body||{};if(!statuses.includes(status))return error(res,400,"وضعیت سفارش نامعتبر است");
  const allowed={pending:["preparing","cancelled"],preparing:["ready","cancelled"],ready:["completed"],completed:[],cancelled:[]};
- if(!allowed[order.status].includes(status))return error(res,409,"تغییر وضعیت مجاز نیست");
+ if(!allowed[order.status]?.includes(status))return error(res,409,"تغییر وضعیت مجاز نیست");
  const previousStatus=order.status;
  order.status=status;order.updatedAt=new Date().toISOString();
  if(database.isEnabled()) {
