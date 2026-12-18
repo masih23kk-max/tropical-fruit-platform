@@ -19,6 +19,10 @@ pass "Node.js $(node --version)"
 [[ -n "${JWT_SECRET:-}" && ${#JWT_SECRET} -ge 32 ]] || fail "JWT_SECRET must be at least 32 characters"
 [[ -n "${CORS_ORIGIN:-}" && "$CORS_ORIGIN" != "*" ]] || fail "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard"
 [[ "${DATABASE_SSL:-false}" == "true" || "${DATABASE_SSL:-false}" == "false" ]] || fail "DATABASE_SSL must be true or false"
+if [[ -n "${DATABASE_SSL_CA_FILE:-}" ]]; then
+  [[ -r "$DATABASE_SSL_CA_FILE" && -f "$DATABASE_SSL_CA_FILE" ]] || fail "DATABASE_SSL_CA_FILE must point to a readable CA certificate file"
+  [[ "${DATABASE_SSL:-false}" == "true" ]] || fail "DATABASE_SSL_CA_FILE requires DATABASE_SSL=true"
+fi
 pass "Required production environment variables are present (values withheld)"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -26,7 +30,10 @@ cd "$ROOT"
 
 node <<'NODE'
 const { Client } = require('./02-BACKEND/node_modules/pg');
-const ssl = process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false;
+const fs = require('node:fs');
+const ssl = process.env.DATABASE_SSL === 'true'
+  ? { rejectUnauthorized: true, ...(process.env.DATABASE_SSL_CA_FILE ? { ca: fs.readFileSync(process.env.DATABASE_SSL_CA_FILE, 'utf8') } : {}) }
+  : false;
 const client = new Client({ connectionString: process.env.DATABASE_URL, ssl, connectionTimeoutMillis: 10000 });
 (async () => {
   try {
