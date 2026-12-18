@@ -28,6 +28,11 @@ async function run() {
   await new Promise(resolve => server.once("listening", resolve));
   base = "http://127.0.0.1:" + server.address().port;
 
+  const readiness = await call("/health/ready");
+  assert.equal(readiness.status, 200, "readiness probe confirms PostgreSQL connection");
+  assert.equal(readiness.data.status, "ready");
+  assert.equal(readiness.data.storage, "postgresql");
+
   const ownerLogin = await call("/api/v1/auth/login", { method: "POST", body: { email, password } });
   assert.equal(ownerLogin.status, 200);
   const owner = ownerLogin.data.accessToken;
