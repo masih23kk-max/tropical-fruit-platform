@@ -56,6 +56,13 @@ function canAccessStoreCatalog(req,storeId) {
 }
 
 const error=(res,status,message)=>res.status(status).json({error:message});
+function pagination(req) {
+ const rawLimit=req.query.limit, rawOffset=req.query.offset;
+ const limit=rawLimit===undefined?100:Number(rawLimit);
+ const offset=rawOffset===undefined?0:Number(rawOffset);
+ if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>10000000)return null;
+ return {limit,offset};
+}
 app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
 app.get("/api/v1/catalog",(req,res)=>res.json(defaultCatalog));
 app.get("/api/v1/stores/:storeId/catalog", authenticate, async (req,res)=>{
@@ -161,8 +168,9 @@ app.post("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admi
 });
 app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به این فروشگاه مجاز نیست");
- const persisted=await database.listOrders(req.params.storeId);
- const list=persisted || [...orders.values()].filter(o=>o.storeId===req.params.storeId);
+ const page=pagination(req);if(!page)return error(res,400,"پارامترهای صفحه‌بندی معتبر نیستند (limit: 1..100, offset: 0+)");
+ const persisted=await database.listOrders(req.params.storeId,page.limit,page.offset);
+ const list=persisted || [...orders.values()].filter(o=>o.storeId===req.params.storeId).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(page.offset,page.offset+page.limit);
  res.json(list);
 });
 app.get("/api/v1/stores/:storeId/customers", authenticate, async (req,res)=>{
