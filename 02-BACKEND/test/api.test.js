@@ -100,29 +100,29 @@ test("owner can create a store; store admin scope protects its orders", async ()
   assert.deepEqual(matchingScope.data, []);
 });
 
-test("order creation validates inputs and calculates server-side total", async () => {
+test("order creation requires manager authentication", async () => {\n  const anonymous = await request("/api/v1/orders", { method: "POST", body: {} });\n  assert.equal(anonymous.response.status, 401);\n});\n\ntest("order creation validates inputs and calculates server-side total", async () => {
   const store = await request("/api/v1/stores", {
     method: "POST", body: { name: "Order Store", slug: "order-store" },
     jwt: token({ role: "owner_admin" }),
   });
   assert.equal(store.response.status, 201);
 
-  const invalid = await request("/api/v1/orders", {
+  const invalid = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: { storeId: store.data.id, customer: { name: "A", phone: "1" }, items: [], containerId: "classic" },
   });
   assert.equal(invalid.response.status, 400);
 
-  const missingStore = await request("/api/v1/orders", {
+  const missingStore = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: { customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 500 }], containerId: "classic" },
   });
   assert.equal(missingStore.response.status, 400);
 
-  const malformedStore = await request("/api/v1/orders", {
+  const malformedStore = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: { storeId: {}, customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 500 }], containerId: "classic" },
   });
   assert.equal(malformedStore.response.status, 400);
 
-  const valid = await request("/api/v1/orders", {
+  const valid = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: {
       storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
       items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
@@ -133,7 +133,7 @@ test("order creation validates inputs and calculates server-side total", async (
   assert.equal(valid.data.total, (450000 + 90000 + 30000) * 2);
   assert.equal(valid.data.status, "pending");
 
-  const duplicateDecoration = await request("/api/v1/orders", {
+  const duplicateDecoration = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: {
       storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
       items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
@@ -142,7 +142,7 @@ test("order creation validates inputs and calculates server-side total", async (
   });
   assert.equal(duplicateDecoration.response.status, 400);
 
-  const malformedItem = await request("/api/v1/orders", {
+  const malformedItem = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: {
       storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
       items: [null], containerId: "classic", decorationIds: [],
@@ -153,7 +153,7 @@ test("order creation validates inputs and calculates server-side total", async (
 
 test("sales report is authenticated, store-scoped, and excludes cancelled revenue", async () => {
  const store=await request("/api/v1/stores",{method:"POST",body:{name:"Report Store",slug:"report-store"},jwt:token({role:"owner_admin"})});
- const created=await request("/api/v1/orders",{method:"POST",body:{storeId:store.data.id,customer:{name:"Report Buyer",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
+ const created=await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),method:"POST",body:{storeId:store.data.id,customer:{name:"Report Buyer",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
  assert.equal(created.response.status,201);
  const anonymous=await request("/api/v1/stores/"+store.data.id+"/reports/sales");assert.equal(anonymous.response.status,401);
  const denied=await request("/api/v1/stores/"+store.data.id+"/reports/sales",{jwt:token({role:"store_admin",storeId:"not-this-store"})});assert.equal(denied.response.status,403);
@@ -165,7 +165,7 @@ test("sales report is authenticated, store-scoped, and excludes cancelled revenu
 
 test("customer club list is scoped and aggregates order data", async () => {
  const store=await request("/api/v1/stores",{method:"POST",body:{name:"Club Store",slug:"club-store"},jwt:token({role:"owner_admin"})});
- const order=await request("/api/v1/orders",{method:"POST",body:{storeId:store.data.id,customer:{name:"Club Member",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
+ const order=await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),method:"POST",body:{storeId:store.data.id,customer:{name:"Club Member",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
  assert.equal(order.response.status,201);
  const anonymous=await request("/api/v1/stores/"+store.data.id+"/customers");assert.equal(anonymous.response.status,401);
  const forbidden=await request("/api/v1/stores/"+store.data.id+"/customers",{jwt:token({role:"store_admin",storeId:"other-store"})});assert.equal(forbidden.response.status,403);
@@ -178,7 +178,7 @@ test("order status requires authentication and enforces valid transitions", asyn
     method: "POST", body: { name: "Status Store", slug: "status-store" },
     jwt: token({ role: "owner_admin" }),
   });
-  const order = await request("/api/v1/orders", {
+  const order = await request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: {
       storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
       items: [{ fruitId: "apple", grams: 100 }], containerId: "classic",
@@ -275,7 +275,7 @@ test("pickup order codes remain distinct across rapid order creation", async () 
     jwt: token({ role: "owner_admin" }),
   });
   assert.equal(store.response.status, 201);
-  const codes = await Promise.all(Array.from({ length: 12 }, () => request("/api/v1/orders", {
+  const codes = await Promise.all(Array.from({ length: 12 }, () => request("/api/v1/orders", { jwt: token({ role: "owner_admin" }),
     method: "POST", body: {
       storeId: store.data.id, customer: { name: "Pickup Customer", phone: "09120000000" },
       items: [{ fruitId: "apple", grams: 100 }], containerId: "classic",
