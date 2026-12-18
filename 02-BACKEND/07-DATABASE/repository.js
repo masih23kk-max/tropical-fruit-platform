@@ -71,7 +71,7 @@ async function updateOrderStatus(order) {
 async function findUserByEmail(email) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'SELECT id, email, password_hash AS "passwordHash", password_salt AS "passwordSalt", role, store_id AS "storeId", active FROM users WHERE email = $1',
+    'SELECT id, email, password_hash AS "passwordHash", password_salt AS "passwordSalt", role, store_id AS "storeId", active, auth_version AS "authVersion" FROM users WHERE email = $1',
     [email]
   );
   return rows[0] || null;
@@ -80,7 +80,7 @@ async function findUserByEmail(email) {
 async function findUserById(id) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'SELECT id, email, password_hash AS "passwordHash", password_salt AS "passwordSalt", role, store_id AS "storeId", active FROM users WHERE id = $1',
+    'SELECT id, email, password_hash AS "passwordHash", password_salt AS "passwordSalt", role, store_id AS "storeId", active, auth_version AS "authVersion" FROM users WHERE id = $1',
     [id]
   );
   return rows[0] || null;
@@ -89,16 +89,34 @@ async function findUserById(id) {
 async function updateUserPassword(id, passwordHash, passwordSalt) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'UPDATE users SET password_hash = $2, password_salt = $3 WHERE id = $1 AND active = TRUE RETURNING id',
+    'UPDATE users SET password_hash = $2, password_salt = $3, auth_version = auth_version + 1 WHERE id = $1 AND active = TRUE RETURNING id, auth_version AS "authVersion", email, role, store_id AS "storeId", active',
     [id, passwordHash, passwordSalt]
   );
   return rows[0] || null;
 }
 
+async function updateUserActive(id, active) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    'UPDATE users SET active = $2, auth_version = auth_version + 1 WHERE id = $1 RETURNING id, email, role, store_id AS "storeId", active, auth_version AS "authVersion"',
+    [id, active]
+  );
+  return rows[0] || null;
+}
+
+async function listStoreAdmins(storeId) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    'SELECT id, email, role, store_id AS "storeId", active, created_at AS "createdAt" FROM users WHERE role = \'store_admin\' AND store_id = $1 ORDER BY created_at DESC',
+    [storeId]
+  );
+  return rows;
+}
+
 async function insertUser(user) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'INSERT INTO users (id, email, password_hash, password_salt, role, store_id, active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, email, role, store_id AS "storeId", active',
+    'INSERT INTO users (id, email, password_hash, password_salt, role, store_id, active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, email, role, store_id AS "storeId", active, auth_version AS "authVersion"',
     [user.id, user.email, user.passwordHash, user.passwordSalt, user.role, user.storeId, user.active]
   );
   return rows[0];
@@ -108,4 +126,4 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, insertUser, close };
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, close };
