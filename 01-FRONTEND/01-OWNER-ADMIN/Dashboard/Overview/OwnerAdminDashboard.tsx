@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";\nimport type { OwnerAdminNavItem } from "../Navigation/OwnerAdminSidebar";
 
 type Order = { id: string; store: string; customer: string; amount: number; status: string; time: string };
 const seedOrders: Order[] = [
@@ -24,7 +24,7 @@ const styles:Record<string,React.CSSProperties>={
  button:{font: "inherit",border:"1px solid #344477",background:"#202f60",color:"#f5f4ff",borderRadius:12,padding:"9px 13px",fontSize:12,cursor:"pointer"},
  primary:{font:"inherit",border:0,background:"linear-gradient(110deg,#7850ed,#4b35b9)",color:"#fff",borderRadius:12,padding:"10px 15px",fontSize:12,fontWeight:800,cursor:"pointer"},
 };
-export default function OwnerAdminDashboard():React.ReactElement{
+export default function OwnerAdminDashboard({onNavigate}:{onNavigate?:(item:OwnerAdminNavItem)=>void}):React.ReactElement{
  const [orders,setOrders]=useState(seedOrders);const [range,setRange]=useState("۷ روز اخیر");const [query,setQuery]=useState("");const [showCreate,setShowCreate]=useState(false);const [shopName,setShopName]=useState("");const [shops,setShops]=useState(["Tropical Fruit","Fruit Paradise","Fresh Fruits","Tropical Land"]);const [notice,setNotice]=useState("");
  const total=orders.reduce((sum,o)=>sum+o.amount,0);const filtered=orders.filter(o=>(o.id+" "+o.store+" "+o.customer).toLowerCase().includes(query.toLowerCase()));
  const bars=useMemo(()=>range==="۳۰ روز اخیر"?[45,62,54,76,68,85,72,92,65,82,96,75]:[52,73,61,88,67,81,58], [range]);
@@ -32,7 +32,7 @@ export default function OwnerAdminDashboard():React.ReactElement{
  const updateStatus=(id:string,status:string)=>setOrders(current=>current.map(o=>o.id===id?{...o,status}:o));
  return <main style={styles.page}><div style={styles.shell}>
  <aside style={styles.sidebar}><div style={styles.brand}><div style={styles.logo}>🍍</div><div><b style={{display:"block",fontSize:15}}>Tropical Modern</b><small style={styles.muted}>Platform Owner Panel</small></div></div>
- {["▦|داشبورد مرکزی","🏪|فروشگاه‌ها","♛|اشتراک‌ها","▣|درآمد و پرداخت‌ها","♙|کاربران","▤|گزارش‌ها","⚙|تنظیمات سیستم","♧|پشتیبانی"].map((item,i)=><div key={item} style={{...styles.nav,...(i===0?styles.active:{})}}><span>{item.split("|")[0]}</span>{item.split("|")[1]}</div>)}
+ {([{id:"overview",icon:"▦",label:"داشبورد مرکزی"},{id:"stores",icon:"🏪",label:"فروشگاه‌ها"},{id:"subscriptions",icon:"♛",label:"اشتراک‌ها"},{id:"payments",icon:"▣",label:"درآمد و پرداخت‌ها"},{id:"customers",icon:"♙",label:"کاربران"},{id:"reports",icon:"▤",label:"گزارش‌ها"},{id:"settings",icon:"⚙",label:"تنظیمات سیستم"}] as {id:OwnerAdminNavItem;icon:string;label:string}[]).map((item)=><button type="button" key={item.id} onClick={()=>onNavigate?.(item.id)} style={{...styles.nav,...(item.id==="overview"?styles.active:{}),border:0,background:item.id==="overview"?"linear-gradient(100deg,#7548ee,#4a35b7)":"transparent",cursor:"pointer",fontFamily:"inherit",textAlign:"right",width:"100%"}}><span>{item.icon}</span>{item.label}</button>)}
  <div style={{marginTop:"auto",borderTop:"1px solid #2e4075",paddingTop:14}}><small style={styles.muted}>فروشگاه شما</small><b style={{display:"block",margin:"5px 0"}}>Tropical Modern</b><span style={{color:"#35d99c",fontSize:11}}>● آنلاین</span></div></aside>
  <section style={styles.main}><header style={styles.header}><div><h1 style={styles.title}>داشبورد مدیریت مرکزی</h1><p style={{...styles.muted,margin:"4px 0"}}>نمای کلی عملکرد پلتفرم و فروشگاه‌ها</p></div><div style={{display:"flex",gap:9,flexWrap:"wrap",alignItems:"center"}}><span style={{...styles.button,color:"#35d99c"}}>● سیستم آنلاین</span><button style={styles.primary} onClick={()=>setShowCreate(true)}>＋ افزودن فروشگاه</button></div></header>
  <section style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12}}>
