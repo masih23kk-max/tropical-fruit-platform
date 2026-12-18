@@ -111,6 +111,18 @@ test("order creation validates inputs and calculates server-side total", async (
   assert.equal(valid.data.status, "pending");
 });
 
+test("sales report is authenticated, store-scoped, and excludes cancelled revenue", async () => {
+ const store=await request("/api/v1/stores",{method:"POST",body:{name:"Report Store",slug:"report-store"},jwt:token({role:"owner_admin"})});
+ const created=await request("/api/v1/orders",{method:"POST",body:{storeId:store.data.id,customer:{name:"Report Buyer",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
+ assert.equal(created.response.status,201);
+ const anonymous=await request("/api/v1/stores/"+store.data.id+"/reports/sales");assert.equal(anonymous.response.status,401);
+ const denied=await request("/api/v1/stores/"+store.data.id+"/reports/sales",{jwt:token({role:"store_admin",storeId:"not-this-store"})});assert.equal(denied.response.status,403);
+ const report=await request("/api/v1/stores/"+store.data.id+"/reports/sales",{jwt:token({role:"store_admin",storeId:store.data.id})});
+ assert.equal(report.response.status,200);assert.equal(report.data.orderCount,1);assert.equal(report.data.activeOrderCount,1);assert.equal(report.data.revenue,480000);assert.equal(report.data.statusCounts.pending,1);assert.equal(report.data.averageOrderValue,480000);assert.equal(report.data.dailyRevenue.length,1);
+ const cancel=await request("/api/v1/orders/"+created.data.id+"/status",{method:"PATCH",body:{status:"cancelled"},jwt:token({role:"owner_admin"})});assert.equal(cancel.response.status,200);
+ const afterCancel=await request("/api/v1/stores/"+store.data.id+"/reports/sales",{jwt:token({role:"owner_admin"})});assert.equal(afterCancel.data.revenue,0);assert.equal(afterCancel.data.cancelledOrderCount,1);
+});
+
 test("customer club list is scoped and aggregates order data", async () => {
  const store=await request("/api/v1/stores",{method:"POST",body:{name:"Club Store",slug:"club-store"},jwt:token({role:"owner_admin"})});
  const order=await request("/api/v1/orders",{method:"POST",body:{storeId:store.data.id,customer:{name:"Club Member",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
