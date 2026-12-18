@@ -21,6 +21,9 @@ pass "Node.js $(node --version)"
 [[ "${DATABASE_SSL:-false}" == "true" || "${DATABASE_SSL:-false}" == "false" ]] || fail "DATABASE_SSL must be true or false"
 pass "Required production environment variables are present (values withheld)"
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
 node <<'NODE'
 const { Client } = require('./02-BACKEND/node_modules/pg');
 const ssl = process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false;
