@@ -83,3 +83,8 @@ Errors use `{ "error": "Persian message" }`. Typical status codes: `400` invalid
 - Admin-only routes use the bearer JWT; store-admin claims are restricted to their assigned `storeId`.
 
 - `POST /api/v1/auth/password` — authenticated admin; accepts `currentPassword` and a new `newPassword` (12–1024 characters). The current password must be verified before updating its salted scrypt hash.
+
+## Store administrator management (owner only)
+
+- `GET /stores/:storeId/admins`: list active and inactive store-admin accounts for a store.
+- `PATCH /admins/:userId/active`: request body `{ "active": true|false }`; changes account status and revokes existing JWT sessions by incrementing `authVersion`.
