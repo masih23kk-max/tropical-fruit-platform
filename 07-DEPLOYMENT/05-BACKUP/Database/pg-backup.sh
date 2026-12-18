@@ -21,6 +21,7 @@ chmod 700 "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$"
 DEST="$BACKUP_DIR/tropical-postgres-$STAMP.dump"
 TEMP="$DEST.partial"
+CHECKSUM_TEMP="$DEST.sha256.partial"
 LOCKFILE="$BACKUP_DIR/.pg-backup.lock"
 command -v flock >/dev/null || { echo "ERROR: flock is required." >&2; exit 3; }
 exec 9>"$LOCKFILE"
@@ -28,7 +29,7 @@ if ! flock -n 9; then
   echo "ERROR: Another backup is already running (lock: $LOCKFILE)." >&2
   exit 4
 fi
-trap 'rm -f "$TEMP"' EXIT
+trap 'rm -f "$TEMP" "$CHECKSUM_TEMP"' EXIT
 
 command -v pg_dump >/dev/null || { echo "ERROR: pg_dump is required." >&2; exit 3; }
 command -v pg_restore >/dev/null || { echo "ERROR: pg_restore is required." >&2; exit 3; }
@@ -36,8 +37,12 @@ command -v sha256sum >/dev/null || { echo "ERROR: sha256sum is required." >&2; e
 
 pg_dump --dbname="$DATABASE_URL" --format=custom --no-owner --no-acl --file="$TEMP"
 pg_restore --list "$TEMP" >/dev/null
+HASH="$(sha256sum "$TEMP" | cut -d ' ' -f 1)"
+HASH_CHECK="$(sha256sum "$TEMP" | cut -d ' ' -f 1)"
+[[ "$HASH" == "$HASH_CHECK" ]] || { echo "ERROR: Backup checksum verification failed." >&2; exit 5; }
+printf '%s  %s\\n' "$HASH" "$(basename "$DEST")" > "$CHECKSUM_TEMP"
 mv "$TEMP" "$DEST"
-sha256sum "$DEST" > "$DEST.sha256"
+mv "$CHECKSUM_TEMP" "$DEST.sha256"
 sha256sum --check "$DEST.sha256" >/dev/null
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'tropical-postgres-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'tropical-postgres-*.dump.sha256' -mtime "+$RETENTION_DAYS" -print -delete
