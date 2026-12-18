@@ -47,7 +47,16 @@ test("catalog endpoint is public and returns configured product groups", async (
   assert.equal(data.currency, "IRR");
 });
 
-test("store listing requires owner authentication", async () => {\n  const anonymous = await request("/api/v1/stores");\n  assert.equal(anonymous.response.status, 401);\n  const storeAdmin = await request("/api/v1/stores", { jwt: token({ role: "store_admin", storeId: "some-store" }) });\n  assert.equal(storeAdmin.response.status, 403);\n  const owner = await request("/api/v1/stores", { jwt: token({ role: "owner_admin" }) });\n  assert.equal(owner.response.status, 200);\n});\n\ntest("store creation rejects unauthenticated and non-owner callers", async () => {
+test("store listing requires owner authentication", async () => {
+  const anonymous = await request("/api/v1/stores");
+  assert.equal(anonymous.response.status, 401);
+  const storeAdmin = await request("/api/v1/stores", { jwt: token({ role: "store_admin", storeId: "some-store" }) });
+  assert.equal(storeAdmin.response.status, 403);
+  const owner = await request("/api/v1/stores", { jwt: token({ role: "owner_admin" }) });
+  assert.equal(owner.response.status, 200);
+});
+
+test("store creation rejects unauthenticated and non-owner callers", async () => {
   const anonymous = await request("/api/v1/stores", { method: "POST", body: { name: "Test", slug: "test-shop" } });
   assert.equal(anonymous.response.status, 401);
 
