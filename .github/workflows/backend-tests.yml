@@ -37,6 +37,8 @@ jobs:
           bash -n ../07-DEPLOYMENT/Build/production-preflight.sh
           bash -n ../07-DEPLOYMENT/Build/apply-migrations.sh
           bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
+          bash -n ../07-DEPLOYMENT/05-BACKUP/Database/test-pg-backup.sh
+          bash ../07-DEPLOYMENT/05-BACKUP/Database/test-pg-backup.sh
           grep -F 'STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"' ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
           grep -F 'flock -n 9' ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
           grep -F "printf '%s  %s\\n'" ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
