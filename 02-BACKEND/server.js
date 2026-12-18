@@ -10,7 +10,7 @@ const { normalizeEmail, verifyPassword, issueToken } = require("./06-MIDDLEWARE/
 const app = express();
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : false }));
+app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",").map(origin => origin.trim()).filter(Boolean) : false }));
 app.use(express.json({ limit: "64kb" }));
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 
