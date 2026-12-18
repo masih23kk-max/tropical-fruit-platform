@@ -111,6 +111,21 @@ app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
  const list=persisted || [...orders.values()].filter(o=>o.storeId===req.params.storeId);
  res.json(list);
 });
+app.get("/api/v1/stores/:storeId/customers", authenticate, async (req,res)=>{
+ if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به مشتریان این فروشگاه مجاز نیست");
+ const persisted=await database.listCustomers(req.params.storeId);
+ if(persisted)return res.json(persisted);
+ const grouped=new Map();
+ for(const order of orders.values()){
+  if(order.storeId!==req.params.storeId || order.status==="cancelled")continue;
+  const phone=order.customer.phone;
+  const customer=grouped.get(phone)||{name:order.customer.name,phone,orderCount:0,totalSpent:0,lastOrderAt:order.createdAt};
+  customer.orderCount+=1;customer.totalSpent+=order.total;
+  if(order.createdAt>customer.lastOrderAt){customer.name=order.customer.name;customer.lastOrderAt=order.createdAt;}
+  grouped.set(phone,customer);
+ }
+ res.json([...grouped.values()].sort((a,b)=>b.lastOrderAt.localeCompare(a.lastOrderAt)));
+});
 app.post("/api/v1/orders",async (req,res)=>{
  const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
