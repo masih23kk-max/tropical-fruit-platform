@@ -543,3 +543,22 @@ test("health endpoints distinguish liveness from readiness", async () => {
   assert.equal(ready.data.status, "ready");
   assert.equal(ready.data.storage, "in-memory");
 });
+
+test("production startup configuration rejects unsafe or incomplete environment", () => {
+  const valid = {
+    NODE_ENV: "production",
+    DATABASE_URL: "postgresql://app:secret@db.example/app",
+    JWT_SECRET: "production-secret-that-is-at-least-32-characters",
+    CORS_ORIGIN: "https://shop.example, https://admin.example",
+    DATABASE_SSL: "true",
+  };
+  assert.doesNotThrow(() => app.assertProductionConfiguration(valid));
+  assert.doesNotThrow(() => app.assertProductionConfiguration({ NODE_ENV: "test" }));
+
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_URL: "" }), /DATABASE_URL/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, JWT_SECRET: "short" }), /JWT_SECRET/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "*" }), /wildcard/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "https://shop.example/path" }), /valid HTTP\(S\) origins/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_SSL: "sometimes" }), /DATABASE_SSL must be true or false/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_SSL: "false", DATABASE_SSL_CA_FILE: "/tmp/ca.pem" }), /requires DATABASE_SSL=true/);
+});
