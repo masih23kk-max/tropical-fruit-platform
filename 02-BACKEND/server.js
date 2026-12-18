@@ -126,6 +126,23 @@ app.get("/api/v1/stores/:storeId/customers", authenticate, async (req,res)=>{
  }
  res.json([...grouped.values()].sort((a,b)=>b.lastOrderAt.localeCompare(a.lastOrderAt)));
 });
+app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>{
+ if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به گزارش این فروشگاه مجاز نیست");
+ const persisted=await database.listOrders(req.params.storeId);
+ const list=persisted || [...orders.values()].filter(o=>o.storeId===req.params.storeId);
+ const counts={pending:0,preparing:0,ready:0,completed:0,cancelled:0};
+ let revenue=0;
+ const daily=new Map();
+ for(const order of list){
+  counts[order.status]=(counts[order.status]||0)+1;
+  if(order.status==="cancelled")continue;
+  revenue+=Number(order.total)||0;
+  const day=order.createdAt.slice(0,10);
+  daily.set(day,(daily.get(day)||0)+(Number(order.total)||0));
+ }
+ const validCount=list.length-counts.cancelled;
+ res.json({orderCount:list.length,activeOrderCount:validCount,cancelledOrderCount:counts.cancelled,revenue,averageOrderValue:validCount?Math.round(revenue/validCount):0,statusCounts:counts,dailyRevenue:[...daily.entries()].sort(([a],[b])=>a.localeCompare(b)).slice(-7).map(([date,total])=>({date,total}))});
+});
 app.post("/api/v1/orders",async (req,res)=>{
  const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
