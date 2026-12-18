@@ -70,3 +70,20 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.stores'), to_regclass('public.orders'), to_regclass('public.users'), to_regclass('public.store_catalogs')" | grep -Fx "stores|orders|users|store_catalogs"
+      - name: Set up Node.js for API integration checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install backend dependencies
+        run: npm --prefix 02-BACKEND install
+      - name: Generate isolated test credentials
+        run: |
+          python3 -c 'import os,secrets; f=open(os.environ["GITHUB_ENV"],"a"); f.write("BOOTSTRAP_OWNER_EMAIL=smoke-owner@example.com\\nBOOTSTRAP_OWNER_PASSWORD="+secrets.token_hex(24)+"\\nJWT_SECRET="+secrets.token_hex(32)+"\\n"); f.close()'
+      - name: Bootstrap isolated owner
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: npm --prefix 02-BACKEND run bootstrap:owner
+      - name: Exercise PostgreSQL-backed API
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: node 02-BACKEND/test/db-smoke.js
