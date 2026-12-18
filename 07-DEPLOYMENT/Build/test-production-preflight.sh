@@ -46,8 +46,11 @@ expect_failure "JWT_SECRET must be at least 32 characters" \
 expect_failure "DATABASE_SSL must be true or false" \
   NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://shop.example" DATABASE_SSL="maybe"
 
+CA_FILE="$(mktemp)"
+printf "test-ca\n" > "$CA_FILE"
+trap 'rm -f "$CA_FILE"' EXIT
 expect_failure "DATABASE_SSL_CA_FILE requires DATABASE_SSL=true" \
-  NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://shop.example" DATABASE_SSL_CA_FILE="/tmp/test-ca.pem"
+  NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://shop.example" DATABASE_SSL_CA_FILE="$CA_FILE"
 
 expect_failure "DATABASE_SSL_CA_FILE must point to a readable CA certificate file" \
   NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://shop.example" DATABASE_SSL=true DATABASE_SSL_CA_FILE="/path/that/does/not/exist.pem"
