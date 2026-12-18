@@ -45,10 +45,10 @@ async function listOrders(storeId) {
 }
 
 async function listCustomers(storeId) {
- if (!pool) return null;
- const query = `SELECT (ARRAY_AGG(order_data->'customer'->>'name' ORDER BY created_at DESC))[1] AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS "orderCount", SUM(total)::BIGINT AS "totalSpent", MAX(created_at) AS "lastOrderAt" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone ORDER BY MAX(created_at) DESC`;
- const { rows } = await pool.query(query,[storeId]);
- return rows;
+  if (!pool) return null;
+  const query = `SELECT (ARRAY_AGG(order_data->'customer'->>'name' ORDER BY created_at DESC))[1] AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS "orderCount", SUM(total)::BIGINT AS "totalSpent", MAX(created_at) AS "lastOrderAt" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone ORDER BY MAX(created_at) DESC`;
+  const { rows } = await pool.query(query, [storeId]);
+  return rows;
 }
 
 async function insertOrder(order) {
@@ -105,7 +105,7 @@ async function updateUserPassword(id, passwordHash, passwordSalt) {
 async function updateUserActive(id, active) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'UPDATE users SET active = $2, auth_version = auth_version + 1 WHERE id = $1 AND role = 'store_admin' RETURNING id, email, role, store_id AS "storeId", active, auth_version AS "authVersion"',
+    "UPDATE users SET active = $2, auth_version = auth_version + 1 WHERE id = $1 AND role = 'store_admin' RETURNING id, email, role, store_id AS \"storeId\", active, auth_version AS \"authVersion\"",
     [id, active]
   );
   return rows[0] || null;
@@ -114,7 +114,7 @@ async function updateUserActive(id, active) {
 async function listStoreAdmins(storeId) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'SELECT id, email, role, store_id AS "storeId", active, created_at AS "createdAt" FROM users WHERE role = \'store_admin\' AND store_id = $1 ORDER BY created_at DESC',
+    "SELECT id, email, role, store_id AS \"storeId\", active, created_at AS \"createdAt\" FROM users WHERE role = 'store_admin' AND store_id = $1 ORDER BY created_at DESC",
     [storeId]
   );
   return rows;
