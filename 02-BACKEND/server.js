@@ -268,7 +268,8 @@ app.patch("/api/v1/orders/:orderId/status", authenticate, async (req,res)=>{
 app.use((err,_req,res,_next)=>{
  if(err?.type==="entity.parse.failed"||err?.status===400)return res.status(400).json({error:"بدنه درخواست JSON معتبر نیست"});
  if(err?.type==="entity.too.large"||err?.status===413)return res.status(413).json({error:"حجم درخواست بیش از حد مجاز است"});
- console.error(err);res.status(500).json({error:"خطای داخلی سرور"});
+ console.error("Unhandled API error", { name: typeof err?.name==="string" ? err.name : "Error", code: typeof err?.code==="string" && /^[A-Z0-9_]{1,32}$/.test(err.code) ? err.code : undefined });
+ res.status(500).json({error:"خطای داخلی سرور"});
 });
 const port=Number(process.env.PORT||4000);
 if (require.main === module) {
