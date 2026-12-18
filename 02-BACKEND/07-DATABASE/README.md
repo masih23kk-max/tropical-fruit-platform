@@ -15,7 +15,7 @@ The API uses PostgreSQL when `DATABASE_URL` is set. Otherwise, it deliberately u
 
 - `stores`: store identity, unique slug, active state and creation timestamp.
 - `orders`: indexed store/status/date fields plus the order snapshot in JSONB. Prices and totals are integer IRR.
-- `store_catalogs`: one JSONB catalog per store, with configurable IRR prices and an update timestamp.
+- `store_catalogs`: one JSONB catalog per store, with configurable item names, IRR prices, active/inactive state, and an update timestamp.
 
 The adapter uses parameterized SQL for values. Schema changes should be added as new numbered migrations; do not edit an already-applied migration in a live environment.
 
@@ -25,7 +25,7 @@ The adapter uses parameterized SQL for values. Schema changes should be added as
 - `DATABASE_SSL`: set to `true` for TLS with certificate verification.
 - `DB_POOL_MAX`: pool size (default 10).
 
-Store managers retrieve their own catalog via `GET /api/v1/stores/:storeId/catalog` and update prices via `PUT /api/v1/stores/:storeId/catalog/prices`. The API restricts edits to the authenticated manager's own store and validates positive integer IRR amounts.
+Store managers retrieve their own catalog via `GET /api/v1/stores/:storeId/catalog` and manage names, prices, and availability via `PUT /api/v1/stores/:storeId/catalog/prices`. The API restricts edits to the authenticated manager's own store, validates names and positive integer IRR amounts, and rejects orders that contain inactive items.
 
 ## Admin authentication
 
