@@ -179,4 +179,4 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, getSalesReport, close };
+module.exports = { isEnabled, ping, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, getSalesReport, close };
