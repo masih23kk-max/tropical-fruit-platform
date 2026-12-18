@@ -129,8 +129,8 @@ async function insertUser(user) {
   return rows[0];
 }
 
-async function close() {
+async function getStoreCatalog(storeId) {\n  if (!pool) return null;\n  const { rows } = await pool.query("SELECT catalog_data FROM store_catalogs WHERE store_id = $1", [storeId]);\n  return rows[0]?.catalog_data || null;\n}\n\nasync function saveStoreCatalog(storeId, catalog) {\n  if (!pool) return null;\n  const { rows } = await pool.query(\n    "INSERT INTO store_catalogs (store_id, catalog_data, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (store_id) DO UPDATE SET catalog_data = EXCLUDED.catalog_data, updated_at = NOW() RETURNING catalog_data",\n    [storeId, JSON.stringify(catalog)]\n  );\n  return rows[0]?.catalog_data || null;\n}\n\nasync function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, close };
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, close };
