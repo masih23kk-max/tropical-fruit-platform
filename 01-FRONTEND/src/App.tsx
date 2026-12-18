@@ -3,6 +3,11 @@ import React, { useCallback, useEffect, useState } from "react";
 type User = { id: string; email: string; role: "owner_admin" | "store_admin"; storeId?: string };
 type Store = { id: string; name: string; slug: string; active: boolean; createdAt?: string };
 type StoreAdmin = { id: string; email: string; role: string; storeId: string; active: boolean; createdAt?: string };
+type Fruit = { id:string; name:string; price:number; unit:string; category:string };
+type Container = { id:string; name:string; price:number };
+type Decoration = { id:string; name:string; price:number };
+type Catalog = { fruits:Fruit[]; containers:Container[]; decorations:Decoration[]; currency:string };
+type Order = { id:string; code:string; storeId:string; customer:{name:string;phone:string}; items:{fruitId:string;name:string;grams:number;price:number}[]; container:Container; decorationIds:string[]; note:string; quantity:number; total:number; status:"pending"|"preparing"|"ready"|"completed"|"cancelled"; createdAt:string };
 const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
@@ -47,6 +52,15 @@ export default function App(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [catalog, setCatalog] = useState<Catalog|null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [selectedFruits, setSelectedFruits] = useState<Record<string,number>>({});
+  const [containerId, setContainerId] = useState("classic");
+  const [decorationIds, setDecorationIds] = useState<string[]>([]);
+  const [orderQuantity, setOrderQuantity] = useState(1);
+  const [orderNote, setOrderNote] = useState("");
 
   const refreshStores = useCallback(async (auth: string) => {
     const data = await call<Store[]>("/api/v1/stores", auth);
@@ -54,6 +68,30 @@ export default function App(): React.ReactElement {
   }, []);
 
   useEffect(() => { if (token) refreshStores(token).catch(e => setError(e.message)); }, [token, refreshStores]);
+  useEffect(() => { if (user?.role === "store_admin") call<Catalog>("/api/v1/catalog").then(setCatalog).catch(e => setError(e.message)); }, [user]);
+  const refreshOrders = useCallback(async (auth:string, storeId:string) => {
+    const data=await call<Order[]>(`/api/v1/stores/${storeId}/orders`,auth);setOrders(data);
+  }, []);
+  useEffect(() => { if(token && user?.role==="store_admin" && user.storeId) refreshOrders(token,user.storeId).catch(e=>setError(e.message)); }, [token,user,refreshOrders]);
+  const orderTotal = catalog ? ((catalog.containers.find(x=>x.id===containerId)?.price||0)
+    + Object.entries(selectedFruits).reduce((sum,[fruitId,grams])=>sum+(catalog.fruits.find(f=>f.id===fruitId)?.price||0)*grams/1000,0)
+    + decorationIds.reduce((sum,id)=>sum+(catalog.decorations.find(d=>d.id===id)?.price||0),0))*orderQuantity : 0;
+  async function submitOrder(e:React.FormEvent) {
+    e.preventDefault(); if(!user?.storeId) return; setBusy(true);setError("");setMessage("");
+    try {
+      const items=Object.entries(selectedFruits).filter(([,grams])=>grams>0).map(([fruitId,grams])=>({fruitId,grams}));
+      const created=await call<Order>("/api/v1/orders",undefined,{method:"POST",body:JSON.stringify({storeId:user.storeId,customer:{name:customerName,phone:customerPhone},items,containerId,decorationIds,quantity:orderQuantity,note:orderNote})});
+      setCustomerName("");setCustomerPhone("");setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");
+      await refreshOrders(token,user.storeId);setMessage(`سفارش ${created.code} با موفقیت ثبت شد.`);
+    } catch(e){setError(e instanceof Error?e.message:"ثبت سفارش ناموفق بود");}
+    finally{setBusy(false);}
+  }
+  async function changeOrderStatus(order:Order,status:Order["status"]) {
+    setBusy(true);setError("");setMessage("");
+    try { await call<Order>(`/api/v1/orders/${order.id}/status`,token,{method:"PATCH",body:JSON.stringify({status})}); if(user?.storeId) await refreshOrders(token,user.storeId);setMessage("وضعیت سفارش به‌روزرسانی شد.");}
+    catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت ناموفق بود");}
+    finally{setBusy(false);}
+  }
 
   async function login(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setMessage("");
@@ -105,7 +143,22 @@ export default function App(): React.ReactElement {
       <div className="field"><label htmlFor="password">گذرواژه</label><input id="password" type="password" autoComplete="current-password" minLength={12} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="حداقل ۱۲ کاراکتر"/></div>
       <button className="btn primary" style={{width:"100%",marginTop:8}} disabled={busy}>{busy?"در حال ورود…":"ورود امن به پنل"}</button></form>
       <div className="notice">حساب مدیر کل با اسکریپت bootstrap در سمت سرور ایجاد می‌شود. هیچ حساب یا رمز پیش‌فرضی در رابط کاربری تعبیه نشده است.</div>
-    </section>:user.role!=="owner_admin"?<section className="panel"><h2>دسترسی محدود</h2><p className="muted">این رابط مخصوص مدیر کل پلتفرم است. برای پنل مدیر فروشگاه از محیط مخصوص آن نقش استفاده کنید.</p><button className="btn" onClick={logout}>خروج</button></section>:<>
+    </section>:user.role!=="owner_admin"?<><section className="section"><div className="sectionhead"><div><h2>صندوق فروشگاه</h2><p className="muted">ثبت سفارش حضوری · نام و تلفن مشتری برای باشگاه مشتریان و پیگیری</p></div><span className="pill">مدیر فروشگاه</span></div>
+      {!catalog?<div className="panel muted">در حال دریافت فهرست محصولات…</div>:<form className="posGrid" onSubmit={submitOrder}>
+        <div className="panel"><h3 style={{marginTop:0}}>انتخاب میوه و وزن</h3><div className="fruitList">{catalog.fruits.map(fruit=><div className="fruitChoice" key={fruit.id}><label style={{display:"flex",gap:9,alignItems:"center",flex:1}}><input type="checkbox" checked={!!selectedFruits[fruit.id]} onChange={e=>setSelectedFruits(p=>({...p,[fruit.id]:e.target.checked?(p[fruit.id]||250):0}))}/><span><b>{fruit.name}</b><div className="muted">{fmt(fruit.price)} ریال / کیلو</div></span></label>{!!selectedFruits[fruit.id]&&<input aria-label={"وزن "+fruit.name+" به گرم"} type="number" min={50} max={5000} step={50} required value={selectedFruits[fruit.id]} onChange={e=>setSelectedFruits(p=>({...p,[fruit.id]:Number(e.target.value)}))}/>}</div>)}</div>
+        <div className="field"><label>نوع ظرف</label><select className="selectField" value={containerId} onChange={e=>setContainerId(e.target.value)}>{catalog.containers.map(x=><option key={x.id} value={x.id}>{x.name} · {fmt(x.price)} ریال</option>)}</select></div>
+        <div className="field"><label>تزئینات</label><div className="checkrow">{catalog.decorations.map(d=><label key={d.id}><input type="checkbox" checked={decorationIds.includes(d.id)} onChange={e=>setDecorationIds(p=>e.target.checked?[...p,d.id]:p.filter(id=>id!==d.id))}/>{d.name} · {fmt(d.price)}</label>)}</div></div></div>
+        <div className="panel"><h3 style={{marginTop:0}}>اطلاعات مشتری و سفارش</h3><div className="field"><label>نام مشتری</label><input required minLength={2} maxLength={120} value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="نام و نام خانوادگی"/></div>
+        <div className="field"><label>شماره تلفن</label><input required type="tel" maxLength={30} value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="09…"/></div>
+        <div className="field"><label>تعداد سبد مشابه</label><input type="number" min={1} max={10} required value={orderQuantity} onChange={e=>setOrderQuantity(Number(e.target.value))}/></div>
+        <div className="field"><label>یادداشت سفارش</label><input maxLength={500} value={orderNote} onChange={e=>setOrderNote(e.target.value)} placeholder="پیام کارت یا توضیحات"/></div>
+        <div className="notice">مبلغ نهایی با قیمت‌های معتبر سمت سرور محاسبه می‌شود.</div><div className="summaryTotal">{fmt(Math.round(orderTotal))} ریال</div>
+        <button className="btn primary" style={{width:"100%",marginTop:14}} disabled={busy||!Object.values(selectedFruits).some(g=>g>=50)}>{busy?"در حال ثبت…":"ثبت سفارش در صندوق"}</button></div>
+      </form>}</section>
+      <section className="section"><div className="sectionhead"><div><h2>سفارش‌های فروشگاه</h2><p className="muted">پیگیری مراحل آماده‌سازی · {fmt(orders.length)} سفارش</p></div><button className="btn" onClick={()=>user?.storeId&&refreshOrders(token,user.storeId)}>به‌روزرسانی</button></div>
+      {!orders.length?<div className="panel muted">هنوز سفارشی ثبت نشده است.</div>:<div className="grid">{[...orders].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(order=><article className="orderCard" key={order.id}><div className="orderMeta"><span className="orderCode">{order.code}</span><span className={"pill status "+order.status}>{({pending:"در انتظار",preparing:"در حال آماده‌سازی",ready:"آماده تحویل",completed:"تحویل‌شده",cancelled:"لغو"})[order.status]}</span></div>
+      <div className="orderLines"><b>{order.customer.name}</b> · {order.customer.phone}<br/>{order.items.map((item,i)=><div key={i}>{item.name} · {fmt(item.grams)} گرم</div>)}{order.container.name}<br/>تزئینات: {order.decorationIds.map(id=>catalog?.decorations.find(d=>d.id===id)?.name||id).join("، ")||"بدون تزئین"}{order.note&&<><br/>یادداشت: {order.note}</>}</div><div className="orderMeta" style={{marginTop:12}}><span className="muted">تعداد: {fmt(order.quantity)}</span><span className="orderTotal">{fmt(order.total)} ریال</span></div>
+      <div className="orderActions">{order.status==="pending"&&<><button className="btn primary small" disabled={busy} onClick={()=>changeOrderStatus(order,"preparing")}>شروع آماده‌سازی</button><button className="btn danger small" disabled={busy} onClick={()=>changeOrderStatus(order,"cancelled")}>لغو</button></>}{order.status==="preparing"&&<><button className="btn primary small" disabled={busy} onClick={()=>changeOrderStatus(order,"ready")}>آماده تحویل</button><button className="btn danger small" disabled={busy} onClick={()=>changeOrderStatus(order,"cancelled")}>لغو</button></>}{order.status==="ready"&&<button className="btn primary small" disabled={busy} onClick={()=>changeOrderStatus(order,"completed")}>ثبت تحویل</button>}</div></article>)}</div>}</section><button className="btn quiet" onClick={logout}>خروج</button></>:<>
       <section className="section"><div className="sectionhead"><div><h2>ساخت فروشگاه</h2><p className="muted">ثبت tenant جدید در PostgreSQL</p></div><span className="pill">مدیر کل</span></div>
         <form className="panel row" onSubmit={createStore}><input className="field" style={{margin:0,padding:12,borderRadius:12,border:"1px solid #3b4977",background:"#0d1530",color:"white"}} aria-label="نام فروشگاه" required minLength={2} value={storeName} onChange={e=>setStoreName(e.target.value)} placeholder="نام فروشگاه"/>
           <input style={{margin:0,padding:12,borderRadius:12,border:"1px solid #3b4977",background:"#0d1530",color:"white"}} aria-label="شناسه فروشگاه" required pattern="[a-z0-9-]{2,30}" value={slug} onChange={e=>setSlug(e.target.value)} placeholder="store-slug"/>
