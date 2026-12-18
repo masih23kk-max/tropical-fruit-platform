@@ -358,3 +358,23 @@ test("JSON parser returns safe client errors for malformed and oversized bodies"
   assert.equal(oversizedResponse.status, 413);
   assert.deepEqual(await oversizedResponse.json(), { error: "حجم درخواست بیش از حد مجاز است" });
 });
+
+test("authentication rejects invalid role and missing store scope claims", async () => {
+  const unknownRole = await request("/api/v1/stores", {
+    jwt: token({ role: "superuser" }),
+  });
+  assert.equal(unknownRole.response.status, 401);
+  assert.equal(unknownRole.data.error, "توکن منقضی یا نامعتبر است");
+
+  const unscopedStoreAdmin = await request("/api/v1/stores", {
+    jwt: token({ role: "store_admin" }),
+  });
+  assert.equal(unscopedStoreAdmin.response.status, 401);
+  assert.equal(unscopedStoreAdmin.data.error, "توکن منقضی یا نامعتبر است");
+
+  const scopedOwner = await request("/api/v1/stores", {
+    jwt: token({ role: "owner_admin", storeId: "unexpected-store" }),
+  });
+  assert.equal(scopedOwner.response.status, 401);
+  assert.equal(scopedOwner.data.error, "توکن منقضی یا نامعتبر است");
+});
