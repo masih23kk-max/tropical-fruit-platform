@@ -3,7 +3,8 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const { randomUUID } = require("node:crypto");
-const { authenticate, requireRole } = require("./06-MIDDLEWARE/auth");\nconst database = require("./07-DATABASE/repository");
+const { authenticate, requireRole } = require("./06-MIDDLEWARE/auth");
+const database = require("./07-DATABASE/repository");
 
 const app = express();
 app.disable("x-powered-by");
@@ -12,7 +13,7 @@ app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split("
 app.use(express.json({ limit: "64kb" }));
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 
-// Temporary in-memory repository. Replace with persistent DB adapter before production.
+// In-memory fallback is used only when DATABASE_URL is not configured.
 const stores = new Map();
 const orders = new Map();
 const catalog = [
@@ -41,13 +42,18 @@ const statuses = ["pending","preparing","ready","completed","cancelled"];
 const error=(res,status,message)=>res.status(status).json({error:message});
 app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
 app.get("/api/v1/catalog",(req,res)=>res.json({fruits:catalog,containers,decorations,currency:"IRR"}));
-app.get("/api/v1/stores", async (req,res)=>{\n const persisted=await database.listStores();\n res.json(persisted || [...stores.values()].map(({id,name,slug,active})=>({id,name,slug,active})));\n});
+app.get("/api/v1/stores", async (req,res)=>{
+ const persisted=await database.listStores();
+ res.json(persisted || [...stores.values()].map(({id,name,slug,active})=>({id,name,slug,active})));
+});
 app.post("/api/v1/stores", authenticate, requireRole("owner_admin"), async (req,res)=>{
  const {name,slug}=req.body||{};
  if(typeof name!=="string"||name.trim().length<2||typeof slug!=="string"||!/^[a-z0-9-]{2,30}$/.test(slug))return error(res,400,"نام و شناسه معتبر الزامی است");
- const persisted=await database.listStores();\n if((persisted || [...stores.values()]).some(s=>s.slug===slug))return error(res,409,"این شناسه قبلاً ثبت شده است");
+ const persisted=await database.listStores();
+ if((persisted || [...stores.values()]).some(s=>s.slug===slug))return error(res,409,"این شناسه قبلاً ثبت شده است");
  const store={id:randomUUID(),name:name.trim(),slug,active:true,createdAt:new Date().toISOString()};
- if(database.isEnabled()) { const saved=await database.insertStore(store); return res.status(201).json(saved); }\n stores.set(store.id,store);res.status(201).json(store);
+ if(database.isEnabled()) { const saved=await database.insertStore(store); return res.status(201).json(saved); }
+ stores.set(store.id,store);res.status(201).json(store);
 });
 app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به این فروشگاه مجاز نیست");
@@ -56,7 +62,8 @@ app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
 });
 app.post("/api/v1/orders",async (req,res)=>{
  const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
- const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);\n if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
+ const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
+ if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
  if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
  if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
  if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
@@ -70,7 +77,8 @@ app.post("/api/v1/orders",async (req,res)=>{
  }
  for(const id of decorationIds){const d=decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
  const order={id:randomUUID(),code:"TM-"+Date.now().toString().slice(-8),storeId,customer:{name:customer.name.trim(),phone:customer.phone.trim()},items:normalized,container,decorationIds,note:String(note).slice(0,500),quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
- if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }\n orders.set(order.id,order);res.status(201).json(order);
+ if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
+ orders.set(order.id,order);res.status(201).json(order);
 });
 app.patch("/api/v1/orders/:orderId/status", authenticate, (req,res)=>{
  const order=orders.get(req.params.orderId);if(!order)return error(res,404,"سفارش یافت نشد");
@@ -78,7 +86,9 @@ app.patch("/api/v1/orders/:orderId/status", authenticate, (req,res)=>{
  const {status}=req.body||{};if(!statuses.includes(status))return error(res,400,"وضعیت سفارش نامعتبر است");
  const allowed={pending:["preparing","cancelled"],preparing:["ready","cancelled"],ready:["completed"],completed:[],cancelled:[]};
  if(!allowed[order.status].includes(status))return error(res,409,"تغییر وضعیت مجاز نیست");
- order.status=status;order.updatedAt=new Date().toISOString();\n if(database.isEnabled()) { await database.updateOrderStatus(order); return res.json(order); }\n res.json(order);
+ order.status=status;order.updatedAt=new Date().toISOString();
+ if(database.isEnabled()) { await database.updateOrderStatus(order); return res.json(order); }
+ res.json(order);
 });
 app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:"خطای داخلی سرور"})});
 const port=Number(process.env.PORT||4000);
