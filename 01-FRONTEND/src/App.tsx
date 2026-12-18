@@ -10,7 +10,7 @@ type Catalog = { fruits:Fruit[]; containers:Container[]; decorations:Decoration[
 type Customer = {name:string;phone:string;orderCount:number;totalSpent:number;lastOrderAt:string};
 type SalesReport = {orderCount:number;activeOrderCount:number;cancelledOrderCount:number;revenue:number;averageOrderValue:number;statusCounts:Record<Order["status"],number>;dailyRevenue:{date:string;total:number}[]};
 type Order = { id:string; code:string; storeId:string; customer:{name:string;phone:string}; items:{fruitId:string;name:string;grams:number;price:number}[]; container:Container; decorationIds:string[]; note:string; quantity:number; total:number; status:"pending"|"preparing"|"ready"|"completed"|"cancelled"; createdAt:string };
-const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
+const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/$/, "");
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
 async function call<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
