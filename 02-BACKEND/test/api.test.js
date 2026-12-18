@@ -171,3 +171,28 @@ test("password change requires authenticated persistent account", async () => {
   });
   assert.equal(authenticated.response.status, 503);
 });
+
+test("owner-only store-admin management routes enforce authorization", async () => {
+  const anonymousList = await request("/api/v1/stores/some-store/admins");
+  assert.equal(anonymousList.response.status, 401);
+
+  const storeAdminList = await request("/api/v1/stores/some-store/admins", {
+    jwt: token({ role: "store_admin", storeId: "some-store" }),
+  });
+  assert.equal(storeAdminList.response.status, 403);
+
+  const ownerList = await request("/api/v1/stores/some-store/admins", {
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(ownerList.response.status, 503);
+
+  const anonymousActivation = await request("/api/v1/admins/user-id/active", {
+    method: "PATCH", body: { active: false },
+  });
+  assert.equal(anonymousActivation.response.status, 401);
+
+  const ownerActivation = await request("/api/v1/admins/user-id/active", {
+    method: "PATCH", body: { active: false }, jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(ownerActivation.response.status, 503);
+});
