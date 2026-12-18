@@ -1,0 +1,37 @@
+# Example systemd unit for a VPS-style host.
+# Adjust WorkingDirectory, ExecStart, account, and EnvironmentFile to the actual installation.
+# Create the service account and environment file before enabling this unit.
+
+[Unit]
+Description=Tropical Modern Express API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tropical
+Group=tropical
+WorkingDirectory=/opt/tropical-modern/02-BACKEND
+EnvironmentFile=/etc/tropical-modern/api.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
