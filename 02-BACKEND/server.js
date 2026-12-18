@@ -273,7 +273,7 @@ app.use((err,_req,res,_next)=>{
 });
 function assertProductionConfiguration(env = process.env) {
  if (env.NODE_ENV !== "production") return;
- if (!/^postgres(?:ql)?:\\/\\//.test(env.DATABASE_URL || "")) {
+ if (!(env.DATABASE_URL || "").startsWith("postgres://") && !(env.DATABASE_URL || "").startsWith("postgresql://")) {
   throw new Error("Production requires DATABASE_URL using postgres:// or postgresql://");
  }
  if (typeof env.JWT_SECRET !== "string" || env.JWT_SECRET.length < 32) {
