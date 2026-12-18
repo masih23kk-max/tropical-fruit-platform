@@ -41,7 +41,7 @@ export default function OwnerAdminLayout(): React.ReactElement {
 
   return (
     <div style={styles.shell}>
-      <OwnerAdminSidebar activeItem={activeItem} onNavigate={setActiveItem} />
+      {activeItem !== "overview" && <OwnerAdminSidebar activeItem={activeItem} onNavigate={setActiveItem} />}
       <div style={styles.main}>
         <header style={styles.header}>
           <div>
@@ -51,7 +51,7 @@ export default function OwnerAdminLayout(): React.ReactElement {
           <span style={styles.pill}>● پنل نمایشی در حال آماده‌سازی API</span>
         </header>
         {activeItem === "overview" ? (
-          <OwnerAdminDashboard />
+          <OwnerAdminDashboard onNavigate={setActiveItem} />
         ) : (
           <main style={styles.content}>
             <section style={styles.panel}>
