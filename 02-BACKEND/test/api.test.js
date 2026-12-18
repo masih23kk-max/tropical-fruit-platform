@@ -497,3 +497,13 @@ test("order phone validation accepts Persian and Arabic numerals and rejects inv
     assert.equal(result.response.status, 400, phone);
   }
 });
+
+
+test("login endpoint rate-limits repeated authentication attempts", async () => {
+  const attempts = await Promise.all(Array.from({ length: 11 }, () => request("/api/v1/auth/login", {
+    method: "POST", body: { email: "rate-limit@example.test", password: "not-a-real-password" },
+  })));
+  assert.ok(attempts.slice(0, 10).every(result => result.response.status === 503));
+  assert.equal(attempts[10].response.status, 429);
+  assert.equal(attempts[10].data.error, "تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید");
+});
