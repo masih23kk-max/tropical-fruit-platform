@@ -174,8 +174,13 @@ app.patch("/api/v1/orders/:orderId/status", authenticate, async (req,res)=>{
  const {status}=req.body||{};if(!statuses.includes(status))return error(res,400,"وضعیت سفارش نامعتبر است");
  const allowed={pending:["preparing","cancelled"],preparing:["ready","cancelled"],ready:["completed"],completed:[],cancelled:[]};
  if(!allowed[order.status].includes(status))return error(res,409,"تغییر وضعیت مجاز نیست");
+ const previousStatus=order.status;
  order.status=status;order.updatedAt=new Date().toISOString();
- if(database.isEnabled()) { await database.updateOrderStatus(order); return res.json(order); }
+ if(database.isEnabled()) {
+  const saved=await database.updateOrderStatus(order,previousStatus);
+  if(!saved)return error(res,409,"سفارش هم‌زمان تغییر کرده است؛ وضعیت را دوباره بررسی کنید");
+  return res.json(saved);
+ }
  res.json(order);
 });
 app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:"خطای داخلی سرور"})});
