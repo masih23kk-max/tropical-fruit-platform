@@ -1,0 +1,138 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { createHmac } = require("node:crypto");
+
+process.env.JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
+const app = require("../server");
+
+let server;
+let baseUrl;
+
+function token(claims) {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ sub: "test-user", exp: Math.floor(Date.now() / 1000) + 3600, ...claims })).toString("base64url");
+  const signature = createHmac("sha256", process.env.JWT_SECRET).update(header + "." + payload).digest("base64url");
+  return header + "." + payload + "." + signature;
+}
+
+async function request(path, { method = "GET", body, jwt } = {}) {
+  const response = await fetch(baseUrl + path, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(jwt ? { authorization: "Bearer " + jwt } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  return { response, data };
+}
+
+before(async () => {
+  server = app.listen(0);
+  await new Promise(resolve => server.once("listening", resolve));
+  baseUrl = "http://127.0.0.1:" + server.address().port;
+});
+
+after(async () => {
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+});
+
+test("catalog endpoint is public and returns configured product groups", async () => {
+  const { response, data } = await request("/api/v1/catalog");
+  assert.equal(response.status, 200);
+  assert.ok(Array.isArray(data.fruits));
+  assert.ok(Array.isArray(data.containers));
+  assert.ok(Array.isArray(data.decorations));
+  assert.equal(data.currency, "IRR");
+});
+
+test("store creation rejects unauthenticated and non-owner callers", async () => {
+  const anonymous = await request("/api/v1/stores", { method: "POST", body: { name: "Test", slug: "test-shop" } });
+  assert.equal(anonymous.response.status, 401);
+
+  const storeAdmin = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Test", slug: "test-shop" },
+    jwt: token({ role: "store_admin", storeId: "some-store" }),
+  });
+  assert.equal(storeAdmin.response.status, 403);
+});
+
+test("owner can create a store; store admin scope protects its orders", async () => {
+  const created = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Test Store", slug: "test-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(created.response.status, 201);
+  const storeId = created.data.id;
+
+  const wrongScope = await request("/api/v1/stores/" + storeId + "/orders", {
+    jwt: token({ role: "store_admin", storeId: "another-store" }),
+  });
+  assert.equal(wrongScope.response.status, 403);
+
+  const matchingScope = await request("/api/v1/stores/" + storeId + "/orders", {
+    jwt: token({ role: "store_admin", storeId }),
+  });
+  assert.equal(matchingScope.response.status, 200);
+  assert.deepEqual(matchingScope.data, []);
+});
+
+test("order creation validates inputs and calculates server-side total", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Order Store", slug: "order-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+
+  const invalid = await request("/api/v1/orders", {
+    method: "POST", body: { storeId: store.data.id, customer: { name: "A", phone: "1" }, items: [], containerId: "classic" },
+  });
+  assert.equal(invalid.response.status, 400);
+
+  const valid = await request("/api/v1/orders", {
+    method: "POST", body: {
+      storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
+      items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
+      decorationIds: ["ribbon"], quantity: 2,
+    },
+  });
+  assert.equal(valid.response.status, 201);
+  assert.equal(valid.data.total, (450000 + 90000 + 30000) * 2);
+  assert.equal(valid.data.status, "pending");
+});
+
+test("order status requires authentication and enforces valid transitions", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Status Store", slug: "status-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  const order = await request("/api/v1/orders", {
+    method: "POST", body: {
+      storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
+      items: [{ fruitId: "apple", grams: 100 }], containerId: "classic",
+    },
+  });
+  assert.equal(order.response.status, 201);
+
+  const anonymous = await request("/api/v1/orders/" + order.data.id + "/status", {
+    method: "PATCH", body: { status: "preparing" },
+  });
+  assert.equal(anonymous.response.status, 401);
+
+  const forbidden = await request("/api/v1/orders/" + order.data.id + "/status", {
+    method: "PATCH", body: { status: "preparing" }, jwt: token({ role: "store_admin", storeId: "wrong-store" }),
+  });
+  assert.equal(forbidden.response.status, 403);
+
+  const preparing = await request("/api/v1/orders/" + order.data.id + "/status", {
+    method: "PATCH", body: { status: "preparing" }, jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(preparing.response.status, 200);
+  assert.equal(preparing.data.status, "preparing");
+
+  const invalidTransition = await request("/api/v1/orders/" + order.data.id + "/status", {
+    method: "PATCH", body: { status: "completed" }, jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(invalidTransition.response.status, 409);
+});
