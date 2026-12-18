@@ -37,6 +37,7 @@ jobs:
           bash -n ../07-DEPLOYMENT/Build/production-preflight.sh
           bash -n ../07-DEPLOYMENT/Build/apply-migrations.sh
           bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
+          grep -F 'STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$"' ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
       - name: Run API tests
         run: npm test
 
