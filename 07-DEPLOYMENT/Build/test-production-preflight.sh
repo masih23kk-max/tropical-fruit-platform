@@ -54,3 +54,6 @@ expect_failure "DATABASE_SSL_CA_FILE requires DATABASE_SSL=true" \
 
 expect_failure "DATABASE_SSL_CA_FILE must point to a readable CA certificate file" \
   NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://shop.example" DATABASE_SSL=true DATABASE_SSL_CA_FILE="/path/that/does/not/exist.pem"
+
+expect_failure "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard" \
+  NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://trusted.example, *"
