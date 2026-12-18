@@ -98,6 +98,22 @@ For a VPS using systemd, adapt `07-DEPLOYMENT/Server/tropical-modern-api.service
 
    If the API is hosted on a different origin, set `VITE_API_BASE_URL` at frontend build time to the public API origin and set backend `CORS_ORIGIN` to the exact frontend origin. Rebuild after changing Vite environment variables.
 
+## Go-live gate (complete with the hosting provider)
+
+Do not announce production readiness until each item has an owner and evidence:
+
+- [ ] Hosting plan supports Node.js 20+ process execution and PostgreSQL connectivity; verify resource limits and restart behavior.
+- [ ] Production database is provisioned with a dedicated least-privilege application role; administrative credentials are not used by the API.
+- [ ] DNS records are set and resolved from outside the provider network.
+- [ ] TLS certificate chain is valid for the chosen domain; renewal is automated and tested.
+- [ ] Production secrets are injected through the provider's secret manager or a root-owned environment file with restrictive permissions.
+- [ ] Owner bootstrap has been performed once; the bootstrap password is removed and owner sign-in verified.
+- [ ] Backup schedule is installed, an off-host copy is confirmed, and a restore drill passes.
+- [ ] Monitoring/alerts cover public health endpoint, API process, database capacity, and backup freshness.
+- [ ] End-to-end acceptance checks below pass on the production URL; record the release commit and rollback target.
+
+The repository does not have access to provider credentials, DNS control, or production secrets; these gates require the hosting/domain owner to provision and validate those resources.
+
 ## Release verification checklist
 
 - [ ] Domain DNS points to the host and HTTPS certificate is active; HTTP redirects to HTTPS.
