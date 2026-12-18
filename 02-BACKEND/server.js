@@ -204,7 +204,8 @@ app.post("/api/v1/orders", authenticate, async (req,res)=>{
  if(typeof note!=="string"||note.length>500)return error(res,400,"یادداشت سفارش حداکثر ۵۰۰ کاراکتر است");
  if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
  if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
- const container=containers.find(c=>c.id===containerId);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست");
+ const storeCatalog=await catalogForStore(storeId);
+ const container=storeCatalog.containers.find(c=>c.id===containerId);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست");
  let subtotal=container.price;
  const normalized=[];
  for(const item of items){
