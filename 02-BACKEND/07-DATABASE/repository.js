@@ -151,8 +151,26 @@ async function saveStoreCatalog(storeId, catalog) {
   return rows[0]?.catalog_data || null;
 }
 
+
+async function getSalesReport(storeId, firstDay) {
+  if (!pool) return null;
+  const summaryQuery = `SELECT COUNT(*)::INTEGER AS "orderCount", COUNT(*) FILTER (WHERE status <> 'cancelled')::INTEGER AS "activeOrderCount", COUNT(*) FILTER (WHERE status = 'cancelled')::INTEGER AS "cancelledOrderCount", COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled'), 0)::BIGINT AS revenue, COUNT(*) FILTER (WHERE status = 'pending')::INTEGER AS pending, COUNT(*) FILTER (WHERE status = 'preparing')::INTEGER AS preparing, COUNT(*) FILTER (WHERE status = 'ready')::INTEGER AS ready, COUNT(*) FILTER (WHERE status = 'completed')::INTEGER AS completed, COUNT(*) FILTER (WHERE status = 'cancelled')::INTEGER AS cancelled FROM orders WHERE store_id = $1`;
+  const { rows } = await pool.query(summaryQuery, [storeId]);
+  const summary = rows[0];
+  const dailyQuery = `SELECT (created_at AT TIME ZONE 'UTC')::DATE::TEXT AS date, COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled'), 0)::BIGINT AS total FROM orders WHERE store_id = $1 AND (created_at AT TIME ZONE 'UTC')::DATE >= $2::DATE GROUP BY (created_at AT TIME ZONE 'UTC')::DATE ORDER BY (created_at AT TIME ZONE 'UTC')::DATE ASC`;
+  const daily = await pool.query(dailyQuery, [storeId, firstDay]);
+  const revenue = Number(summary.revenue);
+  const activeOrderCount = Number(summary.activeOrderCount);
+  return {
+    orderCount: Number(summary.orderCount), activeOrderCount, cancelledOrderCount: Number(summary.cancelledOrderCount), revenue,
+    averageOrderValue: activeOrderCount ? Math.round(revenue / activeOrderCount) : 0,
+    statusCounts: { pending: Number(summary.pending), preparing: Number(summary.preparing), ready: Number(summary.ready), completed: Number(summary.completed), cancelled: Number(summary.cancelled) },
+    dailyRevenue: daily.rows.map(row => ({ date: row.date, total: Number(row.total) })),
+  };
+}
+
 async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, close };
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, getSalesReport, close };
