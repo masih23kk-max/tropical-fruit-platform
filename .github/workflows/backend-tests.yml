@@ -1,6 +1,7 @@
 name: Backend API tests
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "02-BACKEND/**"
