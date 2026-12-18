@@ -100,7 +100,12 @@ test("owner can create a store; store admin scope protects its orders", async ()
   assert.deepEqual(matchingScope.data, []);
 });
 
-test("order creation requires manager authentication", async () => {\n  const anonymous = await request("/api/v1/orders", { method: "POST", body: {} });\n  assert.equal(anonymous.response.status, 401);\n});\n\ntest("order creation validates inputs and calculates server-side total", async () => {
+test("order creation requires manager authentication", async () => {
+  const anonymous = await request("/api/v1/orders", { method: "POST", body: {} });
+  assert.equal(anonymous.response.status, 401);
+});
+
+test("order creation validates inputs and calculates server-side total", async () => {
   const store = await request("/api/v1/stores", {
     method: "POST", body: { name: "Order Store", slug: "order-store" },
     jwt: token({ role: "owner_admin" }),
