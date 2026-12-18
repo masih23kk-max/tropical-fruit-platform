@@ -15,6 +15,8 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 
 Preferred: host the Vite frontend as static files and run the Express API as a Node.js service. Route the same domain's `/api` path to the API service and serve `/health` from the API through the reverse proxy. This keeps browser CORS configuration simple. If the hosting package only supports static files/PHP and cannot run Node.js, it cannot host this API by itself; a separate Node-capable service is required.
 
+A starter Nginx configuration is available at `07-DEPLOYMENT/Server/nginx-tropical.example.conf`. Replace the `DOMAIN` and certificate paths, provision the HTTPS certificate first, review the security headers, and verify the configuration with `nginx -t` before enabling it. The example expects the frontend assets at `/var/www/tropical-modern/dist` and the API bound privately at `127.0.0.1:4000`; adapt those paths and addresses to the selected host.
+
 ## Configure the API
 
 1. Install backend dependencies from the repository root:
