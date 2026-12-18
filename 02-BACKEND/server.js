@@ -76,13 +76,28 @@ app.post("/api/v1/auth/password", authenticate, async (req,res)=>{
  if(!user || !user.active || !verifyPassword(currentPassword,user.passwordSalt,user.passwordHash))return error(res,401,"گذرواژه فعلی نادرست است");
  if(currentPassword===newPassword)return error(res,400,"گذرواژه جدید باید با گذرواژه فعلی متفاوت باشد");
  const credentials=require("./06-MIDDLEWARE/credentials").hashPassword(newPassword);
- await database.updateUserPassword(user.id,credentials.hash,credentials.salt);
- res.json({message:"گذرواژه با موفقیت تغییر کرد"});
+ const updated=await database.updateUserPassword(user.id,credentials.hash,credentials.salt);
+ if(!updated)return error(res,404,"حساب مدیر یافت نشد");
+ const accessToken=issueToken(updated,process.env.JWT_SECRET);
+ res.json({message:"گذرواژه با موفقیت تغییر کرد",accessToken,tokenType:"Bearer",expiresIn:28800});
+});
+app.get("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admin"), async (req,res)=>{
+ if(!database.isEnabled())return error(res,503,"فهرست مدیران فروشگاه نیازمند پایگاه داده است");
+ const store=await database.findStore(req.params.storeId);
+ if(!store)return error(res,404,"فروشگاه فعال یافت نشد");
+ res.json(await database.listStoreAdmins(req.params.storeId));
+});
+app.patch("/api/v1/admins/:userId/active", authenticate, requireRole("owner_admin"), async (req,res)=>{
+ if(!database.isEnabled())return error(res,503,"مدیریت حساب‌ها نیازمند پایگاه داده است");
+ if(typeof req.body?.active!=="boolean")return error(res,400,"فیلد active باید true یا false باشد");
+ const updated=await database.updateUserActive(req.params.userId,req.body.active);
+ if(!updated)return error(res,404,"حساب مدیر یافت نشد");
+ res.json(updated);
 });
 app.post("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admin"), async (req,res)=>{
  if(!database.isEnabled())return error(res,503,"ساخت حساب مدیر فروشگاه نیازمند پایگاه داده است");
  const email=normalizeEmail(req.body?.email), password=req.body?.password;
- if(!email || email.length>254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || typeof password!=="string" || password.length<12 || password.length>1024)return error(res,400,"ایمیل معتبر و گذرواژه حداقل ۱۲ کاراکتری الزامی است");
+ if(!email || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password!=="string" || password.length<12 || password.length>1024)return error(res,400,"ایمیل معتبر و گذرواژه حداقل ۱۲ کاراکتری الزامی است");
  const store=await database.findStore(req.params.storeId);
  if(!store)return error(res,404,"فروشگاه فعال یافت نشد");
  if(await database.findUserByEmail(email))return error(res,409,"این ایمیل قبلاً ثبت شده است");
