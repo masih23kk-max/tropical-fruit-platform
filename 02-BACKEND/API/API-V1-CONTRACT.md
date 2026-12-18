@@ -27,7 +27,7 @@ Slug must match `^[a-z0-9-]{2,30}$`; duplicate slugs return `409`.
 Returns customers grouped by phone, with order count, total spend and last order date; cancelled orders are excluded. Requires bearer JWT with owner role or matching store-admin scope. Customer records are derived from store orders; customers do not have login accounts.
 
 ### `GET /stores/:storeId/reports/sales`
-Returns order counts by status, revenue and average order value (cancelled orders are excluded from revenue), plus daily revenue grouped by order date for the latest seven days. Requires bearer JWT with owner role or matching store-admin scope.
+Returns order counts by status, revenue and average order value (cancelled orders are excluded from revenue), plus daily revenue grouped by order date for the latest seven calendar days (UTC). Requires bearer JWT with owner role or matching store-admin scope.
 
 ### `GET /stores/:storeId/orders`
 Returns orders for the given store. Requires bearer JWT. `owner_admin` may list any store orders; `store_admin` is restricted to its own `storeId` claim.
