@@ -104,7 +104,11 @@ Preferred: host the Vite frontend as static files and run the Express API as a N
 
 ## Backup, rollback, and operations
 
-- Configure scheduled PostgreSQL backups and retention according to business requirements.
+- Use `07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh` to create and validate PostgreSQL custom-format dumps. Scheduling instructions and a restore drill are documented in the adjacent backup README.
+- Configure the host scheduler (cron or provider control panel) to run the backup script at the chosen cadence. The script alone does not install a scheduler.
+- Copy backup files and checksums to off-host storage; local-host-only backups do not protect against host or disk loss.
+- Configure alerts for backup failures, backup age, and low disk space; the script does not send notifications.
+- Set retention according to business requirements (the script's default example is 14 days).
 - Perform periodic restore drills into a separate database and verify order records.
 - Keep the previous frontend build and backend release available for rollback.
 - Before a rollback, assess whether the release applied a database migration; database changes may require a compatible forward fix rather than reverting SQL.
