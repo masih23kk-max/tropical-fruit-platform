@@ -340,3 +340,21 @@ test("authentication rejects unsupported JWT algorithm and invalid time claims",
   assert.equal(futureNotBefore.response.status, 401);
   assert.equal(futureNotBefore.data.error, "توکن منقضی یا نامعتبر است");
 });
+
+test("JSON parser returns safe client errors for malformed and oversized bodies", async () => {
+  const malformedResponse = await fetch(baseUrl + "/api/v1/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{invalid-json",
+  });
+  assert.equal(malformedResponse.status, 400);
+  assert.deepEqual(await malformedResponse.json(), { error: "بدنه درخواست JSON معتبر نیست" });
+
+  const oversizedResponse = await fetch(baseUrl + "/api/v1/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ payload: "x".repeat(70 * 1024) }),
+  });
+  assert.equal(oversizedResponse.status, 413);
+  assert.deepEqual(await oversizedResponse.json(), { error: "حجم درخواست بیش از حد مجاز است" });
+});
