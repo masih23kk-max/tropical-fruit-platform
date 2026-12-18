@@ -1,10 +1,11 @@
 const { createHmac, timingSafeEqual } = require("node:crypto");
+const database = require("../07-DATABASE/repository");
 
 function unauthorized(res, message = "احراز هویت الزامی است") {
   return res.status(401).json({ error: message });
 }
 
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 32) {
     return res.status(503).json({ error: "احراز هویت در سرور پیکربندی نشده است" });
@@ -40,6 +41,19 @@ function authenticate(req, res, next) {
       (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > now)) ||
       typeof claims.sub !== "string" || !claims.sub.trim()) {
     return unauthorized(res, "توکن منقضی یا نامعتبر است");
+  }
+  if (database.isEnabled()) {
+    try {
+      const account = await database.findUserById(claims.sub);
+      if (!account || !account.active || !Number.isInteger(claims.authVersion) || claims.authVersion !== account.authVersion) {
+        return unauthorized(res, "حساب غیرفعال است یا توکن اعتبار ندارد");
+      }
+      if (claims.role !== account.role || (account.storeId || undefined) !== (claims.storeId || undefined)) {
+        return unauthorized(res, "مجوزهای توکن با حساب مطابقت ندارد");
+      }
+    } catch (error) {
+      return res.status(503).json({ error: "بررسی حساب کاربری موقتاً در دسترس نیست" });
+    }
   }
   req.auth = claims;
   next();
