@@ -20,6 +20,12 @@ const pool = process.env.DATABASE_URL
 
 function isEnabled() { return Boolean(pool); }
 
+async function ping() {
+  if (!pool) return false;
+  await pool.query("SELECT 1");
+  return true;
+}
+
 async function listStores() {
   if (!pool) return null;
   const { rows } = await pool.query(
