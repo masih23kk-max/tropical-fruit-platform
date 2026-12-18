@@ -74,6 +74,8 @@ A starter Nginx configuration is available at `07-DEPLOYMENT/Server/nginx-tropic
 
    Configure the process manager to restart on failure and forward logs to the platform logging service.
 
+For a VPS using systemd, adapt `07-DEPLOYMENT/Server/tropical-modern-api.service.example`, place the API environment values in `/etc/tropical-modern/api.env` with restrictive permissions (for example, mode `0600`), then install the unit and use `systemctl daemon-reload`, `systemctl enable --now tropical-modern-api`, and `journalctl -u tropical-modern-api` to operate and inspect it. Adjust the Node executable path to the host's installed Node.js 20+ binary.
+
 ## Build and serve the frontend
 
 1. Install frontend dependencies:
