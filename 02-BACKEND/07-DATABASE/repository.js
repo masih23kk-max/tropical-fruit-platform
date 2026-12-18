@@ -46,7 +46,7 @@ async function listOrders(storeId) {
 
 async function listCustomers(storeId) {
  if (!pool) return null;
- const query = "SELECT order_data->'customer'->>'name' AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS \"orderCount\", SUM(total)::BIGINT AS \"totalSpent\", MAX(created_at) AS \"lastOrderAt\" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone, name ORDER BY MAX(created_at) DESC";
+ const query = "SELECT (ARRAY_AGG(order_data->'customer'->>'name' ORDER BY created_at DESC))[1] AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS \\"orderCount\\", SUM(total)::BIGINT AS \\"totalSpent\\", MAX(created_at) AS \\"lastOrderAt\\" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone ORDER BY MAX(created_at) DESC";
  const { rows } = await pool.query(query,[storeId]);
  return rows;
 }
