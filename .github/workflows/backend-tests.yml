@@ -7,6 +7,7 @@ on:
       - "02-BACKEND/**"
       - "07-DEPLOYMENT/Build/**"
       - "07-DEPLOYMENT/05-BACKUP/Database/**"
+      - "07-DEPLOYMENT/Server/**"
       - ".github/workflows/backend-tests.yml"
   pull_request:
     paths:
@@ -37,6 +38,27 @@ jobs:
           bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
       - name: Run API tests
         run: npm test
+
+  nginx-config-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Nginx
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes nginx
+      - name: Prepare temporary TLS certificate and test configuration
+        run: |
+          sudo mkdir -p /etc/letsencrypt/live/example.test /var/www/tropical-modern/dist
+          sudo openssl req -x509 -nodes -days 1 -newkey rsa:2048 \
+            -keyout /etc/letsencrypt/live/example.test/privkey.pem \
+            -out /etc/letsencrypt/live/example.test/fullchain.pem \
+            -subj "/CN=example.test"
+          sed 's/DOMAIN/example.test/g' 07-DEPLOYMENT/Server/nginx-tropical.example.conf > /tmp/tropical-site.conf
+          printf 'events { worker_connections 128; }\\nhttp { include /etc/nginx/mime.types; include /tmp/tropical-site.conf; }\\n' > /tmp/nginx-test.conf
+      - name: Validate Nginx configuration syntax
+        run: sudo nginx -t -c /tmp/nginx-test.conf
 
   migrations-check:
     runs-on: ubuntu-latest
