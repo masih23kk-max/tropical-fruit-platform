@@ -57,3 +57,9 @@ expect_failure "DATABASE_SSL_CA_FILE must point to a readable CA certificate fil
 
 expect_failure "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard" \
   NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://trusted.example, *"
+
+expect_failure "CORS_ORIGIN entries must be valid HTTP(S) origins without paths, credentials, query, or fragment" \
+  NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://trusted.example/path"
+
+expect_failure "CORS_ORIGIN entries must be valid HTTP(S) origins without paths, credentials, query, or fragment" \
+  NODE_ENV=production DATABASE_URL="postgresql://test:test@localhost/test" JWT_SECRET="$TEST_SECRET" CORS_ORIGIN="https://user:password@trusted.example"
