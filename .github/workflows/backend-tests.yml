@@ -38,6 +38,8 @@ jobs:
         run: |
           bash -n ../07-DEPLOYMENT/Build/production-preflight.sh
           bash -n ../07-DEPLOYMENT/Build/apply-migrations.sh
+          bash -n ../07-DEPLOYMENT/Build/test-production-preflight.sh
+          bash ../07-DEPLOYMENT/Build/test-production-preflight.sh
           bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
           bash -n ../07-DEPLOYMENT/05-BACKUP/Database/test-pg-backup.sh
           bash ../07-DEPLOYMENT/05-BACKUP/Database/test-pg-backup.sh
