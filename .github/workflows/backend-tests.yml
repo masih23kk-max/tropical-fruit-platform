@@ -86,4 +86,4 @@ jobs:
       - name: Exercise PostgreSQL-backed API
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
-        run: node 02-BACKEND/test/db-smoke.js
+        run: node 02-BACKEND/integration/db-smoke.js
