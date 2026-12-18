@@ -31,25 +31,19 @@ export default function KioskIdleAttractScreen({
 }: Props) {
   const [language, setLanguage] = useState(languages[0]?.code || "fa");
   const [showIdleNotice, setShowIdleNotice] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
   const activityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timeoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const startedAt = useRef<number | null>(null);
 
   const clearTimers = () => {
     if (activityTimer.current) clearTimeout(activityTimer.current);
     if (timeoutTimer.current) clearTimeout(timeoutTimer.current);
-    if (countdownTimer.current) clearInterval(countdownTimer.current);
     activityTimer.current = null;
     timeoutTimer.current = null;
-    countdownTimer.current = null;
   };
 
   const resetIdleNotice = () => {
     if (activityTimer.current) clearTimeout(activityTimer.current);
     setShowIdleNotice(false);
-    setCountdown(null);
     activityTimer.current = setTimeout(() => setShowIdleNotice(true), Math.max(5, idleAfterSeconds) * 1000);
   };
 
@@ -72,7 +66,6 @@ export default function KioskIdleAttractScreen({
 
   const begin = () => {
     clearTimers();
-    startedAt.current = Date.now();
     onStart();
   };
 
