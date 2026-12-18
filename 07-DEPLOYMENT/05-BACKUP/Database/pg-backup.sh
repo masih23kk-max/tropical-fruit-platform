@@ -18,7 +18,7 @@ fi
 umask 077
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 DEST="$BACKUP_DIR/tropical-postgres-$STAMP.dump"
 TEMP="$DEST.partial"
 CHECKSUM_TEMP="$DEST.sha256.partial"
