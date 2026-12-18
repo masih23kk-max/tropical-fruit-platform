@@ -1,0 +1,82 @@
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const { randomUUID } = require("node:crypto");
+
+const app = express();
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : false }));
+app.use(express.json({ limit: "64kb" }));
+app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }));
+
+// Temporary in-memory repository. Replace with persistent DB adapter before production.
+const stores = new Map();
+const orders = new Map();
+const catalog = [
+ { id:"pineapple", name:"آناناس", price:350000, unit:"kg", category:"tropical" },
+ { id:"mango", name:"انبه", price:420000, unit:"kg", category:"tropical" },
+ { id:"banana", name:"موز", price:180000, unit:"kg", category:"tropical" },
+ { id:"kiwi", name:"کیوی", price:190000, unit:"kg", category:"seasonal" },
+ { id:"strawberry", name:"توت‌فرنگی", price:280000, unit:"kg", category:"seasonal" },
+ { id:"grape", name:"انگور", price:240000, unit:"kg", category:"seasonal" },
+ { id:"orange", name:"پرتقال", price:160000, unit:"kg", category:"seasonal" },
+ { id:"apple", name:"سیب", price:150000, unit:"kg", category:"seasonal" }
+];
+const containers = [
+ {id:"classic",name:"ظرف چوبی کلاسیک",price:450000},
+ {id:"glass",name:"ظرف شیشه‌ای مدرن",price:620000},
+ {id:"bamboo",name:"ظرف بامبو",price:520000},
+ {id:"ceramic",name:"ظرف سرامیکی",price:700000}
+];
+const decorations = [
+ {id:"natural",name:"گل طبیعی",price:50000},
+ {id:"ribbon",name:"روبان تزئینی",price:30000},
+ {id:"card",name:"کارت تبریک",price:20000},
+ {id:"candle",name:"شمع تزئینی",price:15000}
+];
+const statuses = ["pending","preparing","ready","completed","cancelled"];
+const error=(res,status,message)=>res.status(status).json({error:message});
+app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
+app.get("/api/v1/catalog",(req,res)=>res.json({fruits:catalog,containers,decorations,currency:"IRR"}));
+app.get("/api/v1/stores",(req,res)=>res.json([...stores.values()].map(({id,name,slug,active})=>({id,name,slug,active}))));
+app.post("/api/v1/stores",(req,res)=>{
+ const {name,slug}=req.body||{};
+ if(typeof name!=="string"||name.trim().length<2||typeof slug!=="string"||!/^[a-z0-9-]{2,30}$/.test(slug))return error(res,400,"نام و شناسه معتبر الزامی است");
+ if([...stores.values()].some(s=>s.slug===slug))return error(res,409,"این شناسه قبلاً ثبت شده است");
+ const store={id:randomUUID(),name:name.trim(),slug,active:true,createdAt:new Date().toISOString()};
+ stores.set(store.id,store);res.status(201).json(store);
+});
+app.get("/api/v1/stores/:storeId/orders",(req,res)=>{
+ const list=[...orders.values()].filter(o=>o.storeId===req.params.storeId);
+ res.json(list);
+});
+app.post("/api/v1/orders",(req,res)=>{
+ const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
+ if(!stores.has(storeId))return error(res,404,"فروشگاه یافت نشد");
+ if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
+ if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
+ if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
+ const container=containers.find(c=>c.id===containerId);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست");
+ let subtotal=container.price;
+ const normalized=[];
+ for(const item of items){
+  const fruit=catalog.find(f=>f.id===item.fruitId);
+  if(!fruit||!Number.isInteger(item.grams)||item.grams<50||item.grams>5000)return error(res,400,"آیتم میوه یا وزن معتبر نیست");
+  const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
+ }
+ for(const id of decorationIds){const d=decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
+ const order={id:randomUUID(),code:"TM-"+Date.now().toString().slice(-8),storeId,customer:{name:customer.name.trim(),phone:customer.phone.trim()},items:normalized,container,decorationIds,note:String(note).slice(0,500),quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
+ orders.set(order.id,order);res.status(201).json(order);
+});
+app.patch("/api/v1/orders/:orderId/status",(req,res)=>{
+ const order=orders.get(req.params.orderId);if(!order)return error(res,404,"سفارش یافت نشد");
+ const {status}=req.body||{};if(!statuses.includes(status))return error(res,400,"وضعیت سفارش نامعتبر است");
+ const allowed={pending:["preparing","cancelled"],preparing:["ready","cancelled"],ready:["completed"],completed:[],cancelled:[]};
+ if(!allowed[order.status].includes(status))return error(res,409,"تغییر وضعیت مجاز نیست");
+ order.status=status;order.updatedAt=new Date().toISOString();res.json(order);
+});
+app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:"خطای داخلی سرور"})});
+const port=Number(process.env.PORT||4000);
+app.listen(port,()=>console.log("Tropical Modern API listening on "+port));
