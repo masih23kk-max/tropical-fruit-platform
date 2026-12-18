@@ -68,6 +68,17 @@ app.post("/api/v1/stores", authenticate, requireRole("owner_admin"), async (req,
  if(database.isEnabled()) { const saved=await database.insertStore(store); return res.status(201).json(saved); }
  stores.set(store.id,store);res.status(201).json(store);
 });
+app.post("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admin"), async (req,res)=>{
+ if(!database.isEnabled())return error(res,503,"ساخت حساب مدیر فروشگاه نیازمند پایگاه داده است");
+ const email=normalizeEmail(req.body?.email), password=req.body?.password;
+ if(!email || email.length>254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || typeof password!=="string" || password.length<12 || password.length>1024)return error(res,400,"ایمیل معتبر و گذرواژه حداقل ۱۲ کاراکتری الزامی است");
+ const store=await database.findStore(req.params.storeId);
+ if(!store)return error(res,404,"فروشگاه فعال یافت نشد");
+ if(await database.findUserByEmail(email))return error(res,409,"این ایمیل قبلاً ثبت شده است");
+ const credentials=require("./06-MIDDLEWARE/credentials").hashPassword(password);
+ const user=await database.insertUser({id:randomUUID(),email,passwordHash:credentials.hash,passwordSalt:credentials.salt,role:"store_admin",storeId:req.params.storeId,active:true});
+ res.status(201).json(user);
+});
 app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به این فروشگاه مجاز نیست");
  const persisted=await database.listOrders(req.params.storeId);
