@@ -500,10 +500,15 @@ test("order phone validation accepts Persian and Arabic numerals and rejects inv
 
 
 test("login endpoint rate-limits repeated authentication attempts", async () => {
-  const attempts = await Promise.all(Array.from({ length: 11 }, () => request("/api/v1/auth/login", {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const result = await request("/api/v1/auth/login", {
+      method: "POST", body: { email: "rate-limit@example.test", password: "not-a-real-password" },
+    });
+    assert.equal(result.response.status, 503);
+  }
+  const blocked = await request("/api/v1/auth/login", {
     method: "POST", body: { email: "rate-limit@example.test", password: "not-a-real-password" },
-  })));
-  assert.ok(attempts.slice(0, 10).every(result => result.response.status === 503));
-  assert.equal(attempts[10].response.status, 429);
-  assert.equal(attempts[10].data.error, "تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید");
+  });
+  assert.equal(blocked.response.status, 429);
+  assert.equal(blocked.data.error, "تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید");
 });
