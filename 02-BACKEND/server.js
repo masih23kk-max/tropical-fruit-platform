@@ -41,7 +41,12 @@ const decorations = [
 ];
 const statuses = ["pending","preparing","ready","completed","cancelled"];
 const storeCatalogs = new Map();
-const defaultCatalog = { fruits: catalog, containers, decorations, currency: "IRR" };\nfunction normalizeCatalogAvailability(value) {\n const result=JSON.parse(JSON.stringify(value));\n for(const group of ["fruits","containers","decorations"]) for(const item of result[group]) if(typeof item.active!=="boolean") item.active=true;\n return result;\n}
+const defaultCatalog = { fruits: catalog, containers, decorations, currency: "IRR" };
+function normalizeCatalogAvailability(value) {
+ const result=JSON.parse(JSON.stringify(value));
+ for(const group of ["fruits","containers","decorations"]) for(const item of result[group]) if(typeof item.active!=="boolean") item.active=true;
+ return result;
+}
 async function catalogForStore(storeId) {
  const persisted=database.isEnabled() ? await database.getStoreCatalog(storeId) : storeCatalogs.get(storeId);
  return normalizeCatalogAvailability(persisted || defaultCatalog);
