@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "02-BACKEND/**"
+      - "07-DEPLOYMENT/Build/**"
+      - "07-DEPLOYMENT/05-BACKUP/Database/**"
       - ".github/workflows/backend-tests.yml"
   pull_request:
     paths:
@@ -26,5 +28,9 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Check deployment shell scripts
+        run: |
+          bash -n ../07-DEPLOYMENT/Build/production-preflight.sh
+          bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
       - name: Run API tests
         run: npm test
