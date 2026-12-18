@@ -1,2 +1,16 @@
 @import url("https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap");
 :root{font-family:Vazirmatn,Tahoma,Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility}body{font-family:Vazirmatn,Tahoma,Arial,sans-serif}button,input{font-family:inherit}
+
+/* Store POS layout */
+.posGrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:16px;align-items:start}
+.fruitList{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.fruitChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #344477;border-radius:13px;background:#ffffff06}
+.fruitChoice b{font-size:13px}.fruitChoice input[type=number]{width:90px;min-width:0;padding:9px;border-radius:10px;border:1px solid #3b4977;background:#0d1530;color:#fff}
+.selectField{max-width:100%;padding:11px 12px;border-radius:12px;border:1px solid #3b4977;background:#0d1530;color:#f5f4ff}
+.field input,.field select{min-width:0}
+.checkrow{display:flex;flex-wrap:wrap;gap:10px}
+.checkrow label{display:flex;align-items:center;gap:7px;padding:9px 11px;border:1px solid #344477;border-radius:10px;background:#ffffff06;font-size:12px}
+.summaryTotal{font-size:clamp(20px,3vw,27px);font-weight:800;color:#7ce6bc;margin-top:8px;direction:rtl}
+.orderActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(max-width:850px){.posGrid{grid-template-columns:1fr}}
+@media(max-width:480px){.fruitList{grid-template-columns:1fr}.fruitChoice input[type=number]{width:78px}.checkrow{display:grid;grid-template-columns:1fr 1fr}}
