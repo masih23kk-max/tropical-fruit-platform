@@ -105,7 +105,7 @@ async function updateUserPassword(id, passwordHash, passwordSalt) {
 async function updateUserActive(id, active) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    'UPDATE users SET active = $2, auth_version = auth_version + 1 WHERE id = $1 RETURNING id, email, role, store_id AS "storeId", active, auth_version AS "authVersion"',
+    'UPDATE users SET active = $2, auth_version = auth_version + 1 WHERE id = $1 AND role = 'store_admin' RETURNING id, email, role, store_id AS "storeId", active, auth_version AS "authVersion"',
     [id, active]
   );
   return rows[0] || null;
