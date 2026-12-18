@@ -1,0 +1,31 @@
+# Example systemd unit for scheduled PostgreSQL backups.
+# Adapt install paths, account, and environment file to the target host.
+# DATABASE_URL belongs in a root-owned file with mode 0600.
+
+[Unit]
+Description=Tropical Modern PostgreSQL backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tropical
+Group=tropical
+WorkingDirectory=/opt/tropical-modern
+EnvironmentFile=/etc/tropical-modern/backup.env
+ExecStart=/bin/bash /opt/tropical-modern/07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /var/backups/tropical/postgres 14
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/backups/tropical/postgres
+
+StandardOutput=journal
+StandardError=journal
