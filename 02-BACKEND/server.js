@@ -153,11 +153,12 @@ app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>
  const dailyRevenue=[...daily.entries()].filter(([date])=>date>=firstDay).sort(([a],[b])=>a.localeCompare(b)).map(([date,total])=>({date,total}));
  res.json({orderCount:list.length,activeOrderCount:validCount,cancelledOrderCount:counts.cancelled,revenue,averageOrderValue:validCount?Math.round(revenue/validCount):0,statusCounts:counts,dailyRevenue});
 });
-app.post("/api/v1/orders",async (req,res)=>{
+app.post("/api/v1/orders", authenticate, async (req,res)=>{
  const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
  if(typeof storeId!=="string"||storeId.trim().length<1||storeId.length>64)return error(res,400,"شناسه فروشگاه معتبر الزامی است");
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
  if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
+ if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==storeId))return error(res,403,"دسترسی ثبت سفارش در این فروشگاه مجاز نیست");
  if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
  const customerName=customer.name.trim(), customerPhone=customer.phone.trim();
  if(customerName.length<2||customerName.length>120)return error(res,400,"نام مشتری باید بین ۲ تا ۱۲۰ کاراکتر باشد");
