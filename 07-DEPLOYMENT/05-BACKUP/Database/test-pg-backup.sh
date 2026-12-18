@@ -53,3 +53,27 @@ if find "$FAIL_DIR" -maxdepth 1 -type f \( -name '*.dump' -o -name '*.partial' \
   exit 1
 fi
 echo "PASS: failed dump exits nonzero and leaves no promoted/partial dump."
+
+LOCK_DIR="$WORK/lock-test-backups"
+mkdir -p "$LOCK_DIR"
+STARTED="$WORK/pg-dump-started"
+RELEASE="$WORK/pg-dump-release"
+PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" \
+  MOCK_PG_DUMP_STARTED="$STARTED" MOCK_PG_DUMP_RELEASE="$RELEASE" \
+  bash "$SCRIPT_DIR/pg-backup.sh" "$LOCK_DIR" 14 &
+first_backup_pid=$!
+for _ in {1..100}; do
+  [[ -e "$STARTED" ]] && break
+  sleep 0.05
+done
+[[ -e "$STARTED" ]] || { echo "First backup did not reach pg_dump." >&2; touch "$RELEASE"; wait "$first_backup_pid"; exit 1; }
+set +e
+second_output="$(PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" \
+  bash "$SCRIPT_DIR/pg-backup.sh" "$LOCK_DIR" 14 2>&1)"
+second_status=$?
+set -e
+[[ "$second_status" -eq 4 ]] || { echo "Expected concurrent backup to exit 4, got $second_status." >&2; echo "$second_output" >&2; touch "$RELEASE"; wait "$first_backup_pid"; exit 1; }
+grep -Fq "Another backup is already running" <<<"$second_output" || { echo "Concurrent backup lock message missing." >&2; touch "$RELEASE"; wait "$first_backup_pid"; exit 1; }
+touch "$RELEASE"
+wait "$first_backup_pid"
+echo "PASS: concurrent backup is rejected by the exclusive lock."
