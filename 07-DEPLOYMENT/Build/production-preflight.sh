@@ -24,6 +24,26 @@ for origin in "${CORS_ORIGINS[@]}"; do
   origin="${origin%"${origin##*[![:space:]]}"}"
   [[ -n "$origin" && "$origin" != "*" ]] || fail "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard"
 done
+# Keep the CORS allowlist aligned with browser Origin syntax and API startup validation.
+node <<'NODE'
+const origins = (process.env.CORS_ORIGIN || '').split(',').map(value => value.trim());
+const valid = origins.length > 0 && origins.every(origin => {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+      && parsed.origin === origin
+      && !parsed.username && !parsed.password
+      && !parsed.search && !parsed.hash;
+  } catch {
+    return false;
+  }
+});
+if (!valid) {
+  console.error('PREFLIGHT FAILED: CORS_ORIGIN entries must be valid HTTP(S) origins without paths, credentials, query, or fragment');
+  process.exit(1);
+}
+NODE
 [[ "${DATABASE_SSL:-false}" == "true" || "${DATABASE_SSL:-false}" == "false" ]] || fail "DATABASE_SSL must be true or false"
 if [[ -n "${DATABASE_SSL_CA_FILE:-}" ]]; then
   [[ -r "$DATABASE_SSL_CA_FILE" && -f "$DATABASE_SSL_CA_FILE" ]] || fail "DATABASE_SSL_CA_FILE must point to a readable CA certificate file"
