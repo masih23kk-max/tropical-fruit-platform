@@ -1,0 +1,75 @@
+const { Pool } = require("pg");
+
+const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined,
+      max: Number(process.env.DB_POOL_MAX || 10),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+    })
+  : null;
+
+function isEnabled() { return Boolean(pool); }
+
+async function listStores() {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    "SELECT id, name, slug, active, created_at AS \"createdAt\" FROM stores ORDER BY created_at DESC"
+  );
+  return rows;
+}
+
+async function insertStore(store) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    "INSERT INTO stores (id, name, slug, active, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, slug, active, created_at AS \"createdAt\"",
+    [store.id, store.name, store.slug, store.active, store.createdAt]
+  );
+  return rows[0];
+}
+
+async function findStore(id) {
+  if (!pool) return null;
+  const { rows } = await pool.query("SELECT id FROM stores WHERE id = $1 AND active = TRUE", [id]);
+  return rows[0] || null;
+}
+
+async function listOrders(storeId) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    "SELECT order_data FROM orders WHERE store_id = $1 ORDER BY created_at DESC",
+    [storeId]
+  );
+  return rows.map(row => row.order_data);
+}
+
+async function insertOrder(order) {
+  if (!pool) return null;
+  await pool.query(
+    "INSERT INTO orders (id, code, store_id, customer_name, customer_phone, status, quantity, total, order_data, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10)",
+    [order.id, order.code, order.storeId, order.customer.name, order.customer.phone, order.status, order.quantity, order.total, JSON.stringify(order), order.createdAt]
+  );
+  return order;
+}
+
+async function findOrder(id) {
+  if (!pool) return null;
+  const { rows } = await pool.query("SELECT order_data FROM orders WHERE id = $1", [id]);
+  return rows[0]?.order_data || null;
+}
+
+async function updateOrderStatus(order) {
+  if (!pool) return null;
+  await pool.query(
+    "UPDATE orders SET status = $2, updated_at = $3, order_data = $4::jsonb WHERE id = $1",
+    [order.id, order.status, order.updatedAt, JSON.stringify(order)]
+  );
+  return order;
+}
+
+async function close() {
+  if (pool) await pool.end();
+}
+
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, close };
