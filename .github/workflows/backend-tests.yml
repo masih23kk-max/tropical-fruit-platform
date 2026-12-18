@@ -122,6 +122,10 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.stores'), to_regclass('public.orders'), to_regclass('public.users'), to_regclass('public.store_catalogs')" | grep -Fx "stores|orders|users|store_catalogs"
+      - name: Verify migrations are safely repeatable
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: bash 07-DEPLOYMENT/Build/apply-migrations.sh
       - name: Set up Node.js for API integration checks
         uses: actions/setup-node@v4
         with:
