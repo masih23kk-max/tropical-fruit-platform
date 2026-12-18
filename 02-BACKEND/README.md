@@ -15,7 +15,7 @@ Health check: `GET /health`
 
 ## PostgreSQL and owner setup
 
-Each store can maintain its own catalog price overrides using migration `004-store-catalog.sql`. New stores inherit the default catalog until their prices are customized.
+Each store can maintain its own catalog names, IRR prices, and availability flags using migration `004-store-catalog.sql`. New stores inherit the default catalog until their catalog is customized.
 
 The API uses PostgreSQL when `DATABASE_URL` is set. Without it, stores/orders use in-memory storage for local tests and development only (data resets on restart). For persistent setup:
 
@@ -33,7 +33,7 @@ All API endpoints are under `/api/v1`.
 
 - `GET /catalog` — public default catalog for reference.
 - `GET /stores/:storeId/catalog` — authenticated store-scoped catalog and current IRR prices.
-- `PUT /stores/:storeId/catalog/prices` — store manager updates prices for their own catalog; order totals are recalculated server-side.
+- `PUT /stores/:storeId/catalog/prices` — store manager updates names, IRR prices, and active/inactive flags for their own catalog; inactive items are excluded from order intake and totals are recalculated server-side.
 - `POST /auth/login` — rate-limited admin login; returns an 8-hour bearer token.
 - `POST /auth/password` — authenticated admin password rotation.
 - `GET /stores`, `POST /stores` — owner-admin store registry.
