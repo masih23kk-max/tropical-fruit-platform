@@ -43,7 +43,7 @@ printf '%s  %s\n' "$HASH" "$(basename "$TEMP")" > "$CHECKSUM_TEMP"
 printf '%s  %s\n' "$HASH" "$(basename "$DEST")" > "$CHECKSUM_TEMP"
 mv "$TEMP" "$DEST"
 mv "$CHECKSUM_TEMP" "$DEST.sha256"
-sha256sum --check "$DEST.sha256" >/dev/null
+(cd "$BACKUP_DIR" && sha256sum --check "$(basename "$DEST.sha256")" >/dev/null)
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'tropical-postgres-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'tropical-postgres-*.dump.sha256' -mtime "+$RETENTION_DAYS" -print -delete
 echo "Backup created and validated: $DEST"
