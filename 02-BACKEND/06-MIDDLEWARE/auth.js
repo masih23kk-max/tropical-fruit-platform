@@ -41,9 +41,13 @@ async function authenticate(req, res, next) {
     return unauthorized(res, "امضای توکن معتبر نیست");
   }
   const now = Math.floor(Date.now() / 1000);
+  const validRole = claims.role === "owner_admin" || claims.role === "store_admin";
+  const validStoreScope = claims.role === "owner_admin"
+    ? claims.storeId === undefined
+    : typeof claims.storeId === "string" && claims.storeId.trim().length > 0;
   if (!Number.isInteger(claims.exp) || claims.exp <= now ||
       (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > now)) ||
-      typeof claims.sub !== "string" || !claims.sub.trim()) {
+      typeof claims.sub !== "string" || !claims.sub.trim() || !validRole || !validStoreScope) {
     return unauthorized(res, "توکن منقضی یا نامعتبر است");
   }
   if (database.isEnabled()) {
