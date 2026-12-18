@@ -78,11 +78,11 @@ app.post("/api/v1/auth/password", authenticate, async (req,res)=>{
  const user=await database.findUserById(req.auth.sub);
  if(!user || !user.active || !verifyPassword(currentPassword,user.passwordSalt,user.passwordHash))return error(res,401,"گذرواژه فعلی نادرست است");
  if(currentPassword===newPassword)return error(res,400,"گذرواژه جدید باید با گذرواژه فعلی متفاوت باشد");
+ const secret=process.env.JWT_SECRET;
+ if(!secret || secret.length<32)return error(res,503,"احراز هویت در سرور پیکربندی نشده است");
  const credentials=require("./06-MIDDLEWARE/credentials").hashPassword(newPassword);
  const updated=await database.updateUserPassword(user.id,credentials.hash,credentials.salt);
  if(!updated)return error(res,404,"حساب مدیر یافت نشد");
- const secret=process.env.JWT_SECRET;
- if(!secret || secret.length<32)return error(res,503,"احراز هویت در سرور پیکربندی نشده است");
  const accessToken=issueToken(updated,secret);
  res.json({message:"گذرواژه با موفقیت تغییر کرد",accessToken,tokenType:"Bearer",expiresIn:28800});
 });
