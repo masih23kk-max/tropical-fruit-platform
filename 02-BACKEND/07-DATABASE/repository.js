@@ -1,9 +1,17 @@
 const { Pool } = require("pg");
+const fs = require("node:fs");
 
 const pool = process.env.DATABASE_URL
   ? new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined,
+      ssl: process.env.DATABASE_SSL === "true"
+        ? {
+            rejectUnauthorized: true,
+            ...(process.env.DATABASE_SSL_CA_FILE
+              ? { ca: fs.readFileSync(process.env.DATABASE_SSL_CA_FILE, "utf8") }
+              : {}),
+          }
+        : undefined,
       max: Number(process.env.DB_POOL_MAX || 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
