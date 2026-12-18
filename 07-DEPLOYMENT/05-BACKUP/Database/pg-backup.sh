@@ -21,12 +21,14 @@ chmod 700 "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$"
 DEST="$BACKUP_DIR/tropical-postgres-$STAMP.dump"
 TEMP="$DEST.partial"
-LOCKDIR="$BACKUP_DIR/.pg-backup.lock"
-if ! mkdir "$LOCKDIR" 2>/dev/null; then
-  echo "ERROR: Another backup appears to be running (lock: $LOCKDIR)." >&2
+LOCKFILE="$BACKUP_DIR/.pg-backup.lock"
+command -v flock >/dev/null || { echo "ERROR: flock is required." >&2; exit 3; }
+exec 9>"$LOCKFILE"
+if ! flock -n 9; then
+  echo "ERROR: Another backup is already running (lock: $LOCKFILE)." >&2
   exit 4
 fi
-trap 'rm -f "$TEMP"; rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+trap 'rm -f "$TEMP"' EXIT
 
 command -v pg_dump >/dev/null || { echo "ERROR: pg_dump is required." >&2; exit 3; }
 command -v pg_restore >/dev/null || { echo "ERROR: pg_restore is required." >&2; exit 3; }
