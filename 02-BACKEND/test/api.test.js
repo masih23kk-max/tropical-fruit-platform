@@ -102,6 +102,16 @@ test("order creation validates inputs and calculates server-side total", async (
   assert.equal(valid.data.status, "pending");
 });
 
+test("customer club list is scoped and aggregates order data", async () => {
+ const store=await request("/api/v1/stores",{method:"POST",body:{name:"Club Store",slug:"club-store"},jwt:token({role:"owner_admin"})});
+ const order=await request("/api/v1/orders",{method:"POST",body:{storeId:store.data.id,customer:{name:"Club Member",phone:"09120000000"},items:[{fruitId:"apple",grams:200}],containerId:"classic"}});
+ assert.equal(order.response.status,201);
+ const anonymous=await request("/api/v1/stores/"+store.data.id+"/customers");assert.equal(anonymous.response.status,401);
+ const forbidden=await request("/api/v1/stores/"+store.data.id+"/customers",{jwt:token({role:"store_admin",storeId:"other-store"})});assert.equal(forbidden.response.status,403);
+ const listed=await request("/api/v1/stores/"+store.data.id+"/customers",{jwt:token({role:"store_admin",storeId:store.data.id})});
+ assert.equal(listed.response.status,200);assert.equal(listed.data.length,1);assert.equal(listed.data[0].phone,"09120000000");assert.equal(listed.data[0].orderCount,1);
+});
+
 test("order status requires authentication and enforces valid transitions", async () => {
   const store = await request("/api/v1/stores", {
     method: "POST", body: { name: "Status Store", slug: "status-store" },
