@@ -63,6 +63,14 @@ jobs:
           EOF
       - name: Validate Nginx configuration syntax
         run: sudo nginx -t -c /tmp/nginx-test.conf
+      - name: Validate systemd API unit
+        run: |
+          sudo apt-get install --yes nodejs
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin tropical
+          sudo mkdir -p /etc/tropical-modern /opt/tropical-modern/02-BACKEND
+          sudo touch /etc/tropical-modern/api.env /opt/tropical-modern/02-BACKEND/server.js
+          sudo cp 07-DEPLOYMENT/Server/tropical-modern-api.service.example /etc/systemd/system/tropical-modern-api.service
+          sudo systemd-analyze verify /etc/systemd/system/tropical-modern-api.service
 
   migrations-check:
     runs-on: ubuntu-latest
