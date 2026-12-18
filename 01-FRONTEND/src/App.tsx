@@ -67,6 +67,9 @@ export default function App(): React.ReactElement {
   const [decorationIds, setDecorationIds] = useState<string[]>([]);
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [orderNote, setOrderNote] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const refreshStores = useCallback(async (auth: string) => {
     const data = await call<Store[]>("/api/v1/stores", auth);
@@ -144,6 +147,13 @@ export default function App(): React.ReactElement {
     finally{setBusy(false);}
   }
   function logout(){setToken("");setUser(null);setStores([]);setAdmins({});setOrders([]);setCustomers([]);setSalesReport(null);setCatalog(null);setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");setCustomerName("");setCustomerPhone("");setMessage("از پنل خارج شدی.");setError("");}
+  async function changePassword(e:React.FormEvent) {
+    e.preventDefault(); if(newPassword!==confirmPassword){setError("گذرواژه جدید و تکرار آن یکسان نیستند.");return;}
+    setBusy(true);setError("");setMessage("");
+    try {const result=await call<{accessToken:string;message:string}>("/api/v1/auth/password",token,{method:"POST",body:JSON.stringify({currentPassword,newPassword})});setToken(result.accessToken);setCurrentPassword("");setNewPassword("");setConfirmPassword("");setMessage(result.message);}
+    catch(e){setError(e instanceof Error?e.message:"تغییر گذرواژه ناموفق بود");}
+    finally{setBusy(false);}
+  }
 
   return <><style>{css}</style><div className="app"><div className="shell">
     <header className="top"><div className="brand"><div className="logo">🍍</div><div><h1>Tropical Modern</h1><div className="sub">پنل مدیریت پلتفرم میوه‌آرایی · اتصال زنده به API</div></div></div>
@@ -192,6 +202,7 @@ export default function App(): React.ReactElement {
         </article>)}</div>}
       </section>
     </>}
+    {user&&<section className="section"><div className="sectionhead"><div><h2>امنیت حساب مدیر</h2><p className="muted">تغییر گذرواژه ورود به پنل</p></div></div><form className="panel" onSubmit={changePassword}><div className="grid"><div className="field"><label htmlFor="currentPassword">گذرواژه فعلی</label><input id="currentPassword" type="password" autoComplete="current-password" minLength={12} maxLength={1024} required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></div><div className="field"><label htmlFor="newPassword">گذرواژه جدید (حداقل ۱۲ کاراکتر)</label><input id="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={1024} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></div><div className="field"><label htmlFor="confirmPassword">تکرار گذرواژه جدید</label><input id="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={1024} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></div></div><button className="btn primary" disabled={busy}>تغییر گذرواژه</button></form></section>}
     <footer className="muted" style={{textAlign:"center",padding:"18px 0"}}>Tropical Modern · محیط مدیریت · IRR</footer>
   </div></div></>;
 }
