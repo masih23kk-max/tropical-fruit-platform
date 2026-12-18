@@ -15,6 +15,7 @@ out=""
 for arg in "$@"; do
   case "$arg" in --file=*) out="${arg#--file=}" ;; esac
 done
+if [[ "${MOCK_PG_DUMP_FAIL:-0}" == "1" ]]; then echo "simulated pg_dump failure" >&2; exit 7; fi
 [[ -n "$out" ]] || { echo "missing --file" >&2; exit 2; }
 printf 'mock PostgreSQL custom archive\ncontents-for-integrity-test\n' > "$out"
 MOCK
@@ -38,3 +39,17 @@ if find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.partial' | grep -q .; then
   exit 1
 fi
 echo "PASS: backup execution, archive check, checksum, and cleanup."
+
+FAIL_DIR="$WORK/failing-backups"
+mkdir -p "$FAIL_DIR"
+set +e
+PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" MOCK_PG_DUMP_FAIL=1 \
+  bash "$SCRIPT_DIR/pg-backup.sh" "$FAIL_DIR" 14
+failure_status=$?
+set -e
+[[ "$failure_status" -ne 0 ]] || { echo "Expected simulated pg_dump failure." >&2; exit 1; }
+if find "$FAIL_DIR" -maxdepth 1 -type f \( -name '*.dump' -o -name '*.partial' \) | grep -q .; then
+  echo "Failed backup left a dump or partial artifact." >&2
+  exit 1
+fi
+echo "PASS: failed dump exits nonzero and leaves no promoted/partial dump."
