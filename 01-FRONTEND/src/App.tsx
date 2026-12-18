@@ -94,13 +94,13 @@ export default function App(): React.ReactElement {
       const items=Object.entries(selectedFruits).filter(([,grams])=>grams>0).map(([fruitId,grams])=>({fruitId,grams}));
       const created=await call<Order>("/api/v1/orders",undefined,{method:"POST",body:JSON.stringify({storeId:user.storeId,customer:{name:customerName,phone:customerPhone},items,containerId,decorationIds,quantity:orderQuantity,note:orderNote})});
       setCustomerName("");setCustomerPhone("");setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");
-      await refreshOrders(token,user.storeId);await refreshCustomers(token,user.storeId);setMessage(`سفارش ${created.code} با موفقیت ثبت شد.`);
+      await refreshOrders(token,user.storeId);await refreshCustomers(token,user.storeId);await refreshSalesReport(token,user.storeId);setMessage(`سفارش ${created.code} با موفقیت ثبت شد.`);
     } catch(e){setError(e instanceof Error?e.message:"ثبت سفارش ناموفق بود");}
     finally{setBusy(false);}
   }
   async function changeOrderStatus(order:Order,status:Order["status"]) {
     setBusy(true);setError("");setMessage("");
-    try { await call<Order>(`/api/v1/orders/${order.id}/status`,token,{method:"PATCH",body:JSON.stringify({status})}); if(user?.storeId) await refreshOrders(token,user.storeId);setMessage("وضعیت سفارش به‌روزرسانی شد.");}
+    try { await call<Order>(`/api/v1/orders/${order.id}/status`,token,{method:"PATCH",body:JSON.stringify({status})}); if(user?.storeId){await refreshOrders(token,user.storeId);await refreshSalesReport(token,user.storeId);}setMessage("وضعیت سفارش به‌روزرسانی شد.");}
     catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت ناموفق بود");}
     finally{setBusy(false);}
   }
