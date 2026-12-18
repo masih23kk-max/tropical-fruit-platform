@@ -14,6 +14,7 @@ on:
       - "02-BACKEND/**"
       - "07-DEPLOYMENT/Build/**"
       - "07-DEPLOYMENT/05-BACKUP/Database/**"
+      - "07-DEPLOYMENT/Server/**"
       - ".github/workflows/backend-tests.yml"
 
 jobs:
@@ -56,7 +57,10 @@ jobs:
             -out /etc/letsencrypt/live/example.test/fullchain.pem \
             -subj "/CN=example.test"
           sed 's/DOMAIN/example.test/g' 07-DEPLOYMENT/Server/nginx-tropical.example.conf > /tmp/tropical-site.conf
-          printf 'events { worker_connections 128; }\\nhttp { include /etc/nginx/mime.types; include /tmp/tropical-site.conf; }\\n' > /tmp/nginx-test.conf
+          cat > /tmp/nginx-test.conf <<'EOF'
+          events { worker_connections 128; }
+          http { include /etc/nginx/mime.types; include /tmp/tropical-site.conf; }
+          EOF
       - name: Validate Nginx configuration syntax
         run: sudo nginx -t -c /tmp/nginx-test.conf
 
