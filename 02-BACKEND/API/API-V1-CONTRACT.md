@@ -43,7 +43,7 @@ Request:
 ```
 
 Validation:
-- Store must exist; customer name and phone must be strings.
+- Store must exist and be active. Customer name is trimmed (2–120 characters); phone is trimmed (7–30 characters) and accepts Persian/Arabic/Latin digits plus common phone punctuation. Note is a string up to 500 characters; decoration IDs must be an array of up to 10 valid IDs.
 - 1–20 fruit line items; each grams value is an integer from 50 to 5000.
 - Quantity is an integer from 1 to 10.
 - Container and decoration IDs must be selected from the server catalog.
