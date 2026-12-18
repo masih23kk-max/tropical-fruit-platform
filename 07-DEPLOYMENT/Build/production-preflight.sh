@@ -17,7 +17,13 @@ pass "Node.js $(node --version)"
 [[ -n "${DATABASE_URL:-}" ]] || fail "DATABASE_URL is required; in-memory persistence is not production-safe"
 [[ "$DATABASE_URL" == postgres://* || "$DATABASE_URL" == postgresql://* ]] || fail "DATABASE_URL must use postgres:// or postgresql://"
 [[ -n "${JWT_SECRET:-}" && ${#JWT_SECRET} -ge 32 ]] || fail "JWT_SECRET must be at least 32 characters"
-[[ -n "${CORS_ORIGIN:-}" && "$CORS_ORIGIN" != "*" ]] || fail "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard"
+[[ -n "${CORS_ORIGIN:-}" ]] || fail "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard"
+IFS=',' read -r -a CORS_ORIGINS <<< "$CORS_ORIGIN"
+for origin in "${CORS_ORIGINS[@]}"; do
+  origin="${origin#"${origin%%[![:space:]]*}"}"
+  origin="${origin%"${origin##*[![:space:]]}"}"
+  [[ -n "$origin" && "$origin" != "*" ]] || fail "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard"
+done
 [[ "${DATABASE_SSL:-false}" == "true" || "${DATABASE_SSL:-false}" == "false" ]] || fail "DATABASE_SSL must be true or false"
 if [[ -n "${DATABASE_SSL_CA_FILE:-}" ]]; then
   [[ -r "$DATABASE_SSL_CA_FILE" && -f "$DATABASE_SSL_CA_FILE" ]] || fail "DATABASE_SSL_CA_FILE must point to a readable CA certificate file"
