@@ -15,8 +15,9 @@ if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || (( RETENTION_DAYS < 1 )); then
   echo "ERROR: retention_days must be a positive integer." >&2
   exit 2
 fi
-mkdir -p "$BACKUP_DIR"
 umask 077
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DEST="$BACKUP_DIR/tropical-postgres-$STAMP.dump"
 TEMP="$DEST.partial"
