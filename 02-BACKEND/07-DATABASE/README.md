@@ -7,7 +7,7 @@ The API uses PostgreSQL when `DATABASE_URL` is set. Otherwise, it deliberately u
 1. Create a PostgreSQL database and a dedicated application role with least-privilege access.
 2. Configure `DATABASE_URL` in the deployment environment (do not commit credentials).
 3. Set `DATABASE_SSL=true` when the provider requires TLS. The adapter verifies the server certificate.
-4. Apply `001-initial-schema.sql` once to the database using your migration process or `psql`.
+4. Apply `001-initial-schema.sql`, then `002-auth-users.sql` and `003-auth-version.sql` in order to the database using your migration process or `psql`.
 5. Deploy the API and verify `GET /health`, then exercise store creation and order creation with valid JWTs.
 6. Back up the database and test restore procedures before production use.
 
@@ -26,7 +26,7 @@ The adapter uses parameterized SQL for values. Schema changes should be added as
 
 ## Admin authentication
 
-Migration `002-auth-users.sql` creates the persisted admin-account table. Apply migrations in numeric order after `001-initial-schema.sql`.
+Migrations `002-auth-users.sql` and `003-auth-version.sql` create admin accounts and the token-version field. Apply in numeric order.
 
 Create the first owner account once, using secrets injected into the environment (do not commit credentials):
 
@@ -36,4 +36,4 @@ BOOTSTRAP_OWNER_EMAIL=owner@example.com BOOTSTRAP_OWNER_PASSWORD='use-a-long-uni
 
 Passwords must be at least 12 characters. Passwords are stored as scrypt hashes with random salts. Bootstrap refuses to overwrite an existing account. Admin login is `POST /api/v1/auth/login` with JSON `{ "email": "...", "password": "..." }`; the response contains an 8-hour HS256 bearer token. Login is rate-limited. Store-admin accounts should be created by a controlled administrative provisioning process and must have a valid `store_id`.
 
-Password rotation for an authenticated admin is available through `POST /api/v1/auth/password` with `currentPassword` and `newPassword`. It validates the current password and stores a new scrypt hash and salt.
+Password rotation for an authenticated admin is available through `POST /api/v1/auth/password` with `currentPassword` and `newPassword`. It validates the current password, stores a new scrypt hash and salt, increments the token version to revoke existing sessions, and returns a replacement access token. Owner admins can list store admins via `GET /api/v1/stores/:storeId/admins` and activate/deactivate an account via `PATCH /api/v1/admins/:userId/active`. Deactivation increments token version and immediately invalidates existing tokens.
