@@ -39,10 +39,46 @@ const decorations = [
  {id:"card",name:"کارت تبریک",price:20000},
  {id:"candle",name:"شمع تزئینی",price:15000}
 ];
-const statuses = ["pending","preparing","ready","completed","cancelled"];
+const statuses = ["pending","preparing","ready","completed","cancelled"];\nconst storeCatalogs = new Map();
+const defaultCatalog = { fruits: catalog, containers, decorations, currency: "IRR" };
+async function catalogForStore(storeId) {
+ const persisted=database.isEnabled() ? await database.getStoreCatalog(storeId) : storeCatalogs.get(storeId);
+ return persisted || JSON.parse(JSON.stringify(defaultCatalog));
+}
+function canAccessStoreCatalog(req,storeId) {
+ return req.auth.role==="owner_admin" || (req.auth.role==="store_admin" && req.auth.storeId===storeId);
+}
+
 const error=(res,status,message)=>res.status(status).json({error:message});
 app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
-app.get("/api/v1/catalog",(req,res)=>res.json({fruits:catalog,containers,decorations,currency:"IRR"}));
+app.get("/api/v1/catalog",(req,res)=>res.json(defaultCatalog));
+app.get("/api/v1/stores/:storeId/catalog", authenticate, async (req,res)=>{
+ const storeId=req.params.storeId;
+ if(!canAccessStoreCatalog(req,storeId))return error(res,403,"دسترسی به کاتالوگ این فروشگاه مجاز نیست");
+ const exists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
+ if(!exists)return error(res,404,"فروشگاه فعال یافت نشد");
+ res.json(await catalogForStore(storeId));
+});
+app.put("/api/v1/stores/:storeId/catalog/prices", authenticate, async (req,res)=>{
+ const storeId=req.params.storeId;
+ if(req.auth.role!=="store_admin" || req.auth.storeId!==storeId)return error(res,403,"فقط مدیر همین فروشگاه می‌تواند قیمت‌ها را تغییر دهد");
+ const exists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
+ if(!exists)return error(res,404,"فروشگاه فعال یافت نشد");
+ const prices=req.body?.prices;
+ if(!prices || typeof prices!=="object" || Array.isArray(prices))return error(res,400,"فهرست قیمت معتبر الزامی است");
+ const entries=Object.entries(prices);
+ if(entries.length<1 || entries.length>30)return error(res,400,"تعداد قیمت‌های ارسالی معتبر نیست");
+ const current=await catalogForStore(storeId);
+ const groups={fruits:current.fruits,containers:current.containers,decorations:current.decorations};
+ for(const [key,value] of entries){
+  const [group,id,...extra]=key.split(".");
+  if(extra.length || !groups[group] || !groups[group].some(item=>item.id===id) || !Number.isSafeInteger(value) || value<1 || value>1000000000)
+   return error(res,400,"شناسه یا مبلغ قیمت نامعتبر است");
+ }
+ for(const [key,value] of entries){const [group,id]=key.split(".");groups[group].find(item=>item.id===id).price=value;}
+ if(database.isEnabled())await database.saveStoreCatalog(storeId,current);else storeCatalogs.set(storeId,current);
+ res.json(current);
+});
 const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: "تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید" } });
 app.post("/api/v1/auth/login", loginLimiter, async (req,res)=>{
  if(!database.isEnabled())return error(res,503,"ورود مدیران نیازمند پیکربندی پایگاه داده است");
@@ -172,11 +208,11 @@ app.post("/api/v1/orders", authenticate, async (req,res)=>{
  const normalized=[];
  for(const item of items){
   if(!item || typeof item!=="object" || Array.isArray(item))return error(res,400,"ساختار آیتم سفارش معتبر نیست");
-  const fruit=catalog.find(f=>f.id===item.fruitId);
+  const fruit=storeCatalog.fruits.find(f=>f.id===item.fruitId);
   if(!fruit||!Number.isInteger(item.grams)||item.grams<50||item.grams>5000)return error(res,400,"آیتم میوه یا وزن معتبر نیست");
   const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
  }
- for(const id of decorationIds){const d=decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
+ for(const id of decorationIds){const d=storeCatalog.decorations.find(x=>x.id===id);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست");subtotal+=d.price}
  const order={id:randomUUID(),code:"TM-"+randomUUID().replace(/-/g,"").slice(0,12).toUpperCase(),storeId,customer:{name:customerName,phone:customerPhone},items:normalized,container,decorationIds,note,quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
  if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
  orders.set(order.id,order);res.status(201).json(order);
