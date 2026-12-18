@@ -531,3 +531,15 @@ test("order phone validation accepts Persian and Arabic numerals and rejects inv
 
 
 
+
+test("health endpoints distinguish liveness from readiness", async () => {
+  const live = await request("/health/live");
+  assert.equal(live.response.status, 200);
+  assert.equal(live.data.status, "ok");
+  assert.equal(live.data.service, "tropical-modern-api");
+
+  const ready = await request("/health/ready");
+  assert.equal(ready.response.status, 200);
+  assert.equal(ready.data.status, "ready");
+  assert.equal(ready.data.storage, "in-memory");
+});
