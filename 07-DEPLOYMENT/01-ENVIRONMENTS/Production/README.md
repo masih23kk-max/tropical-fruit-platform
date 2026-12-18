@@ -35,6 +35,7 @@ This runbook deploys the current in-store POS and store-admin application. Custo
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/001-initial-schema.sql
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/002-auth-users.sql
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/003-auth-version.sql
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 02-BACKEND/07-DATABASE/004-store-catalog.sql
    ```
 
 4. Provision the first owner exactly once:
@@ -87,7 +88,7 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 - [ ] `GET /health` responds successfully through the public proxy.
 - [ ] Owner can sign in; no customer account or customer login is enabled in the POS flow.
 - [ ] Owner can create a store and provision its store manager.
-- [ ] Store manager can load catalog and submit an in-store order.
+- [ ] Store manager can load their store-scoped catalog, update prices, and submit an in-store order.
 - [ ] Order totals match server-calculated IRR prices.
 - [ ] Store manager sees only orders and customer club summaries belonging to their store.
 - [ ] Order status changes follow the permitted workflow.
