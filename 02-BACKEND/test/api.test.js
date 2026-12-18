@@ -99,6 +99,16 @@ test("order creation validates inputs and calculates server-side total", async (
   });
   assert.equal(invalid.response.status, 400);
 
+  const missingStore = await request("/api/v1/orders", {
+    method: "POST", body: { customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 500 }], containerId: "classic" },
+  });
+  assert.equal(missingStore.response.status, 400);
+
+  const malformedStore = await request("/api/v1/orders", {
+    method: "POST", body: { storeId: {}, customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 500 }], containerId: "classic" },
+  });
+  assert.equal(malformedStore.response.status, 400);
+
   const valid = await request("/api/v1/orders", {
     method: "POST", body: {
       storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
