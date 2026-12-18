@@ -18,6 +18,6 @@ for migration in \
   file="$SQL_DIR/$migration"
   [[ -f "$file" ]] || fail "Migration file not found: $file"
   echo "Applying $migration"
-  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f "$file"
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X --single-transaction -f "$file"
 done
 echo "All repository migrations applied successfully."
