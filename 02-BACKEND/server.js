@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const { randomUUID } = require("node:crypto");
+const { authenticate, requireRole } = require("./06-MIDDLEWARE/auth");
 
 const app = express();
 app.disable("x-powered-by");
@@ -41,14 +42,15 @@ const error=(res,status,message)=>res.status(status).json({error:message});
 app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
 app.get("/api/v1/catalog",(req,res)=>res.json({fruits:catalog,containers,decorations,currency:"IRR"}));
 app.get("/api/v1/stores",(req,res)=>res.json([...stores.values()].map(({id,name,slug,active})=>({id,name,slug,active}))));
-app.post("/api/v1/stores",(req,res)=>{
+app.post("/api/v1/stores", authenticate, requireRole("owner_admin"), (req,res)=>{
  const {name,slug}=req.body||{};
  if(typeof name!=="string"||name.trim().length<2||typeof slug!=="string"||!/^[a-z0-9-]{2,30}$/.test(slug))return error(res,400,"نام و شناسه معتبر الزامی است");
  if([...stores.values()].some(s=>s.slug===slug))return error(res,409,"این شناسه قبلاً ثبت شده است");
  const store={id:randomUUID(),name:name.trim(),slug,active:true,createdAt:new Date().toISOString()};
  stores.set(store.id,store);res.status(201).json(store);
 });
-app.get("/api/v1/stores/:storeId/orders",(req,res)=>{
+app.get("/api/v1/stores/:storeId/orders", authenticate, (req,res)=>{
+ if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به این فروشگاه مجاز نیست");
  const list=[...orders.values()].filter(o=>o.storeId===req.params.storeId);
  res.json(list);
 });
@@ -70,8 +72,9 @@ app.post("/api/v1/orders",(req,res)=>{
  const order={id:randomUUID(),code:"TM-"+Date.now().toString().slice(-8),storeId,customer:{name:customer.name.trim(),phone:customer.phone.trim()},items:normalized,container,decorationIds,note:String(note).slice(0,500),quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
  orders.set(order.id,order);res.status(201).json(order);
 });
-app.patch("/api/v1/orders/:orderId/status",(req,res)=>{
+app.patch("/api/v1/orders/:orderId/status", authenticate, (req,res)=>{
  const order=orders.get(req.params.orderId);if(!order)return error(res,404,"سفارش یافت نشد");
+ if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==order.storeId))return error(res,403,"دسترسی به این سفارش مجاز نیست");
  const {status}=req.body||{};if(!statuses.includes(status))return error(res,400,"وضعیت سفارش نامعتبر است");
  const allowed={pending:["preparing","cancelled"],preparing:["ready","cancelled"],ready:["completed"],completed:[],cancelled:[]};
  if(!allowed[order.status].includes(status))return error(res,409,"تغییر وضعیت مجاز نیست");
