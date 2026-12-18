@@ -18,6 +18,13 @@ const pool = process.env.DATABASE_URL
     })
   : null;
 
+// Surface unexpected idle-client failures without logging connection strings or credentials.
+if (pool) {
+  pool.on("error", () => {
+    console.error("PostgreSQL pool reported an unexpected idle-client error");
+  });
+}
+
 function isEnabled() { return Boolean(pool); }
 
 async function ping() {
