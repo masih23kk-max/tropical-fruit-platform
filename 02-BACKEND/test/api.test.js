@@ -15,6 +15,13 @@ function token(claims) {
   return header + "." + payload + "." + signature;
 }
 
+function tokenWithRawHeader(headerValue) {
+  const header = Buffer.from(JSON.stringify(headerValue)).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ sub: "test-user", exp: Math.floor(Date.now() / 1000) + 3600, role: "owner_admin" })).toString("base64url");
+  const signature = createHmac("sha256", process.env.JWT_SECRET).update(header + "." + payload).digest("base64url");
+  return header + "." + payload + "." + signature;
+}
+
 async function request(path, { method = "GET", body, jwt } = {}) {
   const response = await fetch(baseUrl + path, {
     method,
@@ -45,6 +52,12 @@ test("catalog endpoint is public and returns configured product groups", async (
   assert.ok(Array.isArray(data.containers));
   assert.ok(Array.isArray(data.decorations));
   assert.equal(data.currency, "IRR");
+});
+
+test("authentication rejects null JWT header without crashing", async () => {
+  const malformed = await request("/api/v1/stores", { jwt: tokenWithRawHeader(null) });
+  assert.equal(malformed.response.status, 401);
+  assert.equal(malformed.data.error, "ساختار توکن نامعتبر است");
 });
 
 test("store listing requires owner authentication", async () => {
