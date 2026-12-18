@@ -41,7 +41,7 @@ The timer uses persistent scheduling and a randomized delay. Validate the first 
 After confirming the host supports cron and the command paths, schedule the script daily (example: 02:15 server time):
 
 ```cron
-15 2 * * * /bin/bash /opt/tropical-fruit-platform/07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /var/backups/tropical/postgres 14 >> /var/log/tropical-db-backup.log 2>&1
+15 2 * * * /bin/bash /opt/tropical-modern/07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /var/backups/tropical/postgres 14 >> /var/log/tropical-db-backup.log 2>&1
 ```
 
 Use the hosting panel's scheduler if cron access is unavailable. The exact schedule and absolute paths must be adapted to the provider.
