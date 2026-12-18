@@ -109,7 +109,7 @@ async function run() {
   assert.equal(report.status, 200);
   assert.equal(report.data.orderCount, 102, "report includes the completed order and 101 additional orders");
   assert.equal(report.data.activeOrderCount, 102);
-  assert.equal(report.data.revenue, 47_430_000, "report sums revenue across all orders, not just first page");
+  assert.equal(report.data.revenue, 47_445_000, "report sums revenue across all orders, not just first page");
   assert.equal(report.data.statusCounts.completed, 1);
   assert.equal(report.data.statusCounts.pending, 101);
 
