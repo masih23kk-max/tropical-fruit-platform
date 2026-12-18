@@ -33,3 +33,19 @@ test("issued JWT contains expiry and scoped role claims", () => {
 test("JWT issuer rejects insufficient signing secrets", () => {
   assert.throws(() => issueToken({ id: "x", role: "owner_admin" }, "short"), /32 characters/);
 });
+
+
+test("owner JWT is unscoped and preserves the account auth version", () => {
+  const token = issueToken({ id: "owner-1", email: "owner@example.com", role: "owner_admin", authVersion: 7 }, "test-secret-that-is-at-least-32-characters-long");
+  const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+  assert.equal(claims.sub, "owner-1");
+  assert.equal(claims.role, "owner_admin");
+  assert.equal(claims.authVersion, 7);
+  assert.equal(Object.hasOwn(claims, "storeId"), false);
+});
+
+test("password verification rejects malformed stored hashes safely", () => {
+  const credentials = hashPassword("a-unique-strong-password");
+  assert.equal(verifyPassword("a-unique-strong-password", credentials.salt, "not-a-hex-hash"), false);
+  assert.equal(verifyPassword(null, credentials.salt, credentials.hash), false);
+});
