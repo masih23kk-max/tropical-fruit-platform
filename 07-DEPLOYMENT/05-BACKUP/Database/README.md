@@ -6,7 +6,7 @@ This repository includes `pg-backup.sh` for creating a validated PostgreSQL cust
 
 - PostgreSQL client tools (`pg_dump`, `pg_restore`) compatible with the database server.
 - `DATABASE_URL` supplied as a secret environment variable (never put credentials in this repository or a world-readable crontab).
-- A backup directory writable only by the application/operations account.
+- A backup directory writable only by the application/operations account. The script sets a restrictive `umask 077` and enforces directory mode `0700`; existing destination directories are tightened as well.
 
 ## Manual backup
 
