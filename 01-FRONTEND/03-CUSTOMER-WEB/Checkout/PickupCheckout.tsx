@@ -1,0 +1,15 @@
+import React, { useState } from "react";
+type Props = { subtotal: number; onSubmit?: (payload: { name: string; phone: string; pickupDate: string; pickupTime: string; express: boolean; note: string }) => void };
+export default function PickupCheckout({ subtotal, onSubmit }: Props) {
+ const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [date,setDate]=useState(""); const [time,setTime]=useState("17:00"); const [express,setExpress]=useState(false); const [note,setNote]=useState("");
+ const fee=express?85000:0; const valid=name.trim().length>1 && /^09\d{9}$/.test(phone) && !!date;
+ return <main dir="rtl" className="min-h-screen bg-[#11101b] text-white p-5"><div className="max-w-3xl mx-auto"><p className="text-emerald-300">TROPICAL MODERN · ثبت سفارش</p><h1 className="text-3xl font-bold my-3">زمان تحویل را انتخاب کن</h1><section className="rounded-3xl bg-white/[0.04] border border-white/10 p-6 space-y-4">
+ <label className="block">نام و نام خانوادگی<input value={name} onChange={e=>setName(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#1c1a2a] border border-white/10 p-3" placeholder="نام شما"/></label>
+ <label className="block">شماره موبایل<input value={phone} onChange={e=>setPhone(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#1c1a2a] border border-white/10 p-3" inputMode="tel" placeholder="09xxxxxxxxx"/></label>
+ <div className="grid sm:grid-cols-2 gap-3"><label>تاریخ دریافت<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#1c1a2a] p-3"/></label><label>ساعت دریافت<select value={time} onChange={e=>setTime(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#1c1a2a] p-3">{["12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00"].map(t=><option key={t}>{t}</option>)}</select></label></div>
+ <button type="button" onClick={()=>setExpress(v=>!v)} className={`w-full rounded-2xl p-4 border text-right ${express?"border-orange-300 bg-orange-500/10":"border-white/10 bg-white/5"}`}><b>⚡ تحویل فوری</b><span className="block text-sm text-white/60 mt-1">با هزینه اضافه {fee?fee.toLocaleString("fa-IR"):"۸۵٬۰۰۰"} تومان · {express?"فعال":"غیرفعال"}</span></button>
+ <label className="block">توضیحات سفارش<textarea value={note} onChange={e=>setNote(e.target.value)} className="block w-full mt-2 rounded-xl bg-[#1c1a2a] p-3" rows={3} placeholder="پیام هدیه یا نکته خاص…"/></label>
+ <div className="border-t border-white/10 pt-4 flex justify-between items-center"><div><p className="text-white/60 text-sm">مبلغ نهایی</p><strong className="text-2xl text-emerald-300">{(subtotal+fee).toLocaleString("fa-IR")} تومان</strong></div><button disabled={!valid} onClick={()=>onSubmit?.({name,phone,pickupDate:date,pickupTime:time,express,note})} className="rounded-xl bg-violet-500 px-5 py-3 disabled:opacity-30">ثبت سفارش</button></div>
+ {!valid&&<p className="text-xs text-orange-200">نام، شماره موبایل معتبر و تاریخ تحویل را وارد کنید.</p>}
+ </section></div></main>;
+}
