@@ -88,7 +88,8 @@ This runbook deploys the current in-store POS and store-admin application. Custo
 - [ ] `GET /health` responds successfully through the public proxy.
 - [ ] Owner can sign in; no customer account or customer login is enabled in the POS flow.
 - [ ] Owner can create a store and provision its store manager.
-- [ ] Store manager can load their store-scoped catalog, update prices, and submit an in-store order.
+- [ ] Store manager can load their store-scoped catalog, edit item names and IRR prices, toggle availability, and submit an in-store order.
+- [ ] Orders containing deactivated catalog items are rejected by the API.
 - [ ] Order totals match server-calculated IRR prices.
 - [ ] Store manager sees only orders and customer club summaries belonging to their store.
 - [ ] Order status changes follow the permitted workflow.
