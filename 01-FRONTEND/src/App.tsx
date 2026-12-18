@@ -7,7 +7,8 @@ type Fruit = { id:string; name:string; price:number; unit:string; category:strin
 type Container = { id:string; name:string; price:number };
 type Decoration = { id:string; name:string; price:number };
 type Catalog = { fruits:Fruit[]; containers:Container[]; decorations:Decoration[]; currency:string };
-type Customer = {name:string;phone:string;orderCount:number;totalSpent:number;lastOrderAt:string};\ntype Order = { id:string; code:string; storeId:string; customer:{name:string;phone:string}; items:{fruitId:string;name:string;grams:number;price:number}[]; container:Container; decorationIds:string[]; note:string; quantity:number; total:number; status:"pending"|"preparing"|"ready"|"completed"|"cancelled"; createdAt:string };
+type Customer = {name:string;phone:string;orderCount:number;totalSpent:number;lastOrderAt:string};
+type Order = { id:string; code:string; storeId:string; customer:{name:string;phone:string}; items:{fruitId:string;name:string;grams:number;price:number}[]; container:Container; decorationIds:string[]; note:string; quantity:number; total:number; status:"pending"|"preparing"|"ready"|"completed"|"cancelled"; createdAt:string };
 const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
@@ -53,7 +54,8 @@ export default function App(): React.ReactElement {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [catalog, setCatalog] = useState<Catalog|null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);\n  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedFruits, setSelectedFruits] = useState<Record<string,number>>({});
@@ -69,7 +71,10 @@ export default function App(): React.ReactElement {
 
   useEffect(() => { if (token) refreshStores(token).catch(e => setError(e.message)); }, [token, refreshStores]);
   useEffect(() => { if (user?.role === "store_admin") call<Catalog>("/api/v1/catalog").then(setCatalog).catch(e => setError(e.message)); }, [user]);
-  const refreshCustomers = useCallback(async (auth:string, storeId:string) => {\n    const data=await call<Customer[]>("/api/v1/stores/"+storeId+"/customers",auth);setCustomers(data);\n  }, []);\n  const refreshOrders = useCallback(async (auth:string, storeId:string) => {
+  const refreshCustomers = useCallback(async (auth:string, storeId:string) => {
+    const data=await call<Customer[]>("/api/v1/stores/"+storeId+"/customers",auth);setCustomers(data);
+  }, []);
+  const refreshOrders = useCallback(async (auth:string, storeId:string) => {
     const data=await call<Order[]>(`/api/v1/stores/${storeId}/orders`,auth);setOrders(data);
   }, []);
   useEffect(() => { if(token && user?.role==="store_admin" && user.storeId) { refreshOrders(token,user.storeId).catch(e=>setError(e.message)); refreshCustomers(token,user.storeId).catch(e=>setError(e.message)); } }, [token,user,refreshOrders,refreshCustomers]);
@@ -155,7 +160,8 @@ export default function App(): React.ReactElement {
         <div className="notice">مبلغ نهایی با قیمت‌های معتبر سمت سرور محاسبه می‌شود.</div><div className="summaryTotal">{fmt(Math.round(orderTotal))} ریال</div>
         <button className="btn primary" style={{width:"100%",marginTop:14}} disabled={busy||!Object.values(selectedFruits).some(g=>g>=50)}>{busy?"در حال ثبت…":"ثبت سفارش در صندوق"}</button></div>
       </form>}</section>
-      <section className="section"><div className="sectionhead"><div><h2>باشگاه مشتریان</h2><p className="muted">مشتریان بر اساس شماره تماس · بدون حساب کاربری · {fmt(customers.length)} عضو</p></div><button className="btn" onClick={()=>user?.storeId&&refreshCustomers(token,user.storeId)}>به‌روزرسانی</button></div>{!customers.length?<div className="panel muted">هنوز مشتری ثبت‌شده‌ای وجود ندارد.</div>:<div className="grid">{customers.map(customer=><article className="panel" key={customer.phone}><div className="storeTitle">{customer.name}</div><div className="storeMeta">{customer.phone}</div><div className="row" style={{justifyContent:"space-between"}}><span className="pill">{fmt(customer.orderCount)} سفارش</span><span className="orderTotal">{fmt(Number(customer.totalSpent))} ریال</span></div><p className="muted">آخرین سفارش: {new Date(customer.lastOrderAt).toLocaleDateString("fa-IR")}</p></article>)}</div>}</section>\n<section className="section"><div className="sectionhead"><div><h2>سفارش‌های فروشگاه</h2><p className="muted">پیگیری مراحل آماده‌سازی · {fmt(orders.length)} سفارش</p></div><button className="btn" onClick={()=>user?.storeId&&refreshOrders(token,user.storeId)}>به‌روزرسانی</button></div>
+      <section className="section"><div className="sectionhead"><div><h2>باشگاه مشتریان</h2><p className="muted">مشتریان بر اساس شماره تماس · بدون حساب کاربری · {fmt(customers.length)} عضو</p></div><button className="btn" onClick={()=>user?.storeId&&refreshCustomers(token,user.storeId)}>به‌روزرسانی</button></div>{!customers.length?<div className="panel muted">هنوز مشتری ثبت‌شده‌ای وجود ندارد.</div>:<div className="grid">{customers.map(customer=><article className="panel" key={customer.phone}><div className="storeTitle">{customer.name}</div><div className="storeMeta">{customer.phone}</div><div className="row" style={{justifyContent:"space-between"}}><span className="pill">{fmt(customer.orderCount)} سفارش</span><span className="orderTotal">{fmt(Number(customer.totalSpent))} ریال</span></div><p className="muted">آخرین سفارش: {new Date(customer.lastOrderAt).toLocaleDateString("fa-IR")}</p></article>)}</div>}</section>
+<section className="section"><div className="sectionhead"><div><h2>سفارش‌های فروشگاه</h2><p className="muted">پیگیری مراحل آماده‌سازی · {fmt(orders.length)} سفارش</p></div><button className="btn" onClick={()=>user?.storeId&&refreshOrders(token,user.storeId)}>به‌روزرسانی</button></div>
       {!orders.length?<div className="panel muted">هنوز سفارشی ثبت نشده است.</div>:<div className="grid">{[...orders].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(order=><article className="orderCard" key={order.id}><div className="orderMeta"><span className="orderCode">{order.code}</span><span className={"pill status "+order.status}>{({pending:"در انتظار",preparing:"در حال آماده‌سازی",ready:"آماده تحویل",completed:"تحویل‌شده",cancelled:"لغو"})[order.status]}</span></div>
       <div className="orderLines"><b>{order.customer.name}</b> · {order.customer.phone}<br/>{order.items.map((item,i)=><div key={i}>{item.name} · {fmt(item.grams)} گرم</div>)}{order.container.name}<br/>تزئینات: {order.decorationIds.map(id=>catalog?.decorations.find(d=>d.id===id)?.name||id).join("، ")||"بدون تزئین"}{order.note&&<><br/>یادداشت: {order.note}</>}</div><div className="orderMeta" style={{marginTop:12}}><span className="muted">تعداد: {fmt(order.quantity)}</span><span className="orderTotal">{fmt(order.total)} ریال</span></div>
       <div className="orderActions">{order.status==="pending"&&<><button className="btn primary small" disabled={busy} onClick={()=>changeOrderStatus(order,"preparing")}>شروع آماده‌سازی</button><button className="btn danger small" disabled={busy} onClick={()=>changeOrderStatus(order,"cancelled")}>لغو</button></>}{order.status==="preparing"&&<><button className="btn primary small" disabled={busy} onClick={()=>changeOrderStatus(order,"ready")}>آماده تحویل</button><button className="btn danger small" disabled={busy} onClick={()=>changeOrderStatus(order,"cancelled")}>لغو</button></>}{order.status==="ready"&&<button className="btn primary small" disabled={busy} onClick={()=>changeOrderStatus(order,"completed")}>ثبت تحویل</button>}</div></article>)}</div>}</section><button className="btn quiet" onClick={logout}>خروج</button></>:<>
