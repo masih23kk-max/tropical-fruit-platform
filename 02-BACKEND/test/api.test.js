@@ -118,6 +118,14 @@ test("order creation validates inputs and calculates server-side total", async (
     },
   });
   assert.equal(duplicateDecoration.response.status, 400);
+
+  const malformedItem = await request("/api/v1/orders", {
+    method: "POST", body: {
+      storeId: store.data.id, customer: { name: "Customer", phone: "09120000000" },
+      items: [null], containerId: "classic", decorationIds: [],
+    },
+  });
+  assert.equal(malformedItem.response.status, 400);
 });
 
 test("sales report is authenticated, store-scoped, and excludes cancelled revenue", async () => {
