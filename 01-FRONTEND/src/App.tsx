@@ -146,7 +146,7 @@ export default function App(): React.ReactElement {
     }catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت ناموفق بود");}
     finally{setBusy(false);}
   }
-  function logout(){setToken("");setUser(null);setStores([]);setAdmins({});setOrders([]);setCustomers([]);setSalesReport(null);setCatalog(null);setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");setCustomerName("");setCustomerPhone("");setMessage("از پنل خارج شدی.");setError("");}
+  function logout(){setToken("");setUser(null);setEmail("");setPassword("");setStores([]);setAdmins({});setAdminEmail({});setAdminPassword({});setOrders([]);setCustomers([]);setSalesReport(null);setCatalog(null);setOrderSearch("");setOrderStatusFilter("all");setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");setCustomerName("");setCustomerPhone("");setCurrentPassword("");setNewPassword("");setConfirmPassword("");setMessage("از پنل خارج شدی.");setError("");}
   async function changePassword(e:React.FormEvent) {
     e.preventDefault(); if(newPassword!==confirmPassword){setError("گذرواژه جدید و تکرار آن یکسان نیستند.");return;}
     setBusy(true);setError("");setMessage("");
