@@ -15,7 +15,7 @@ export DATABASE_URL='postgresql://APP_USER:SECRET@DB_HOST:5432/DB_NAME'
 bash 07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /var/backups/tropical/postgres 14
 ```
 
-The script creates a timestamped custom-format dump, validates its archive index with `pg_restore --list`, writes a SHA-256 checksum, and retains dumps for the requested number of days (default: 14). Failed or incomplete dump files are not promoted to final backups.
+The script creates a timestamped custom-format dump (including a per-run suffix to avoid same-second filename collisions), validates its archive index with `pg_restore --list`, writes and verifies a SHA-256 checksum, and retains dumps for the requested number of days (default: 14). An atomic lock directory prevents concurrent runs from interfering. Failed or incomplete dump files are not promoted to final backups.
 
 ## Daily schedule example
 
