@@ -191,8 +191,13 @@ app.get("/api/v1/stores/:storeId/customers", authenticate, async (req,res)=>{
 });
 app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>{
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==req.params.storeId))return error(res,403,"دسترسی به گزارش این فروشگاه مجاز نیست");
- const persisted=await database.listOrders(req.params.storeId);
- const list=persisted || [...orders.values()].filter(o=>o.storeId===req.params.storeId);
+ const today=new Date();
+ const firstDay=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-6*24*60*60*1000).toISOString().slice(0,10);
+ if(database.isEnabled()) {
+  const report=await database.getSalesReport(req.params.storeId,firstDay);
+  if(report)return res.json(report);
+ }
+ const list=[...orders.values()].filter(o=>o.storeId===req.params.storeId);
  const counts={pending:0,preparing:0,ready:0,completed:0,cancelled:0};
  let revenue=0;
  const daily=new Map();
@@ -201,12 +206,10 @@ app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>
   if(order.status==="cancelled")continue;
   revenue+=Number(order.total)||0;
   const day=order.createdAt.slice(0,10);
-  daily.set(day,(daily.get(day)||0)+(Number(order.total)||0));
+  if(day>=firstDay)daily.set(day,(daily.get(day)||0)+(Number(order.total)||0));
  }
  const validCount=list.length-counts.cancelled;
- const today=new Date();
- const firstDay=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-6*24*60*60*1000).toISOString().slice(0,10);
- const dailyRevenue=[...daily.entries()].filter(([date])=>date>=firstDay).sort(([a],[b])=>a.localeCompare(b)).map(([date,total])=>({date,total}));
+ const dailyRevenue=[...daily.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,total])=>({date,total}));
  res.json({orderCount:list.length,activeOrderCount:validCount,cancelledOrderCount:counts.cancelled,revenue,averageOrderValue:validCount?Math.round(revenue/validCount):0,statusCounts:counts,dailyRevenue});
 });
 app.post("/api/v1/orders", authenticate, async (req,res)=>{
