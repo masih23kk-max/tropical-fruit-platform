@@ -35,21 +35,20 @@ async function findStore(id) {
   return rows[0] || null;
 }
 
-async function listOrders(storeId) {
+async function listOrders(storeId, limit = 100, offset = 0) {
   if (!pool) return null;
   const { rows } = await pool.query(
-    "SELECT order_data FROM orders WHERE store_id = $1 ORDER BY created_at DESC",
-    [storeId]
+    "SELECT order_data FROM orders WHERE store_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
+    [storeId, limit, offset]
   );
   return rows.map(row => row.order_data);
 }
 
-async function listCustomers(storeId) {
+async function listCustomers(storeId, limit = 100, offset = 0) {
   if (!pool) return null;
-  const query = `SELECT (ARRAY_AGG(order_data->'customer'->>'name' ORDER BY created_at DESC))[1] AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS "orderCount", SUM(total)::BIGINT AS "totalSpent", MAX(created_at) AS "lastOrderAt" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone ORDER BY MAX(created_at) DESC`;
-  const { rows } = await pool.query(query, [storeId]);
-  return rows;
-}
+  const query = `SELECT (ARRAY_AGG(order_data->'customer'->>'name' ORDER BY created_at DESC))[1] AS name, order_data->'customer'->>'phone' AS phone, COUNT(*)::INTEGER AS "orderCount", SUM(total)::BIGINT AS "totalSpent", MAX(created_at) AS "lastOrderAt" FROM orders WHERE store_id = $1 AND status <> 'cancelled' GROUP BY phone ORDER BY MAX(created_at) DESC LIMIT $2 OFFSET $3`;
+  const { rows } = await pool.query(query, [storeId, limit, offset]);
+  return rows;}
 
 async function insertOrder(order) {
   if (!pool) return null;
