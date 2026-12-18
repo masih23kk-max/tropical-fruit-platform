@@ -73,7 +73,7 @@ export default function App(): React.ReactElement {
     setStores(data);
   }, []);
 
-  useEffect(() => { if (token) refreshStores(token).catch(e => setError(e.message)); }, [token, refreshStores]);
+  useEffect(() => { if (token && user?.role === "owner_admin") refreshStores(token).catch(e => setError(e.message)); }, [token, user, refreshStores]);
   useEffect(() => { if (user?.role === "store_admin") call<Catalog>("/api/v1/catalog").then(setCatalog).catch(e => setError(e.message)); }, [user]);
   const refreshCustomers = useCallback(async (auth:string, storeId:string) => {
     const data=await call<Customer[]>("/api/v1/stores/"+storeId+"/customers",auth);setCustomers(data);
@@ -143,7 +143,7 @@ export default function App(): React.ReactElement {
     }catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت ناموفق بود");}
     finally{setBusy(false);}
   }
-  function logout(){setToken("");setUser(null);setStores([]);setAdmins({});setMessage("از پنل خارج شدی.");setError("");}
+  function logout(){setToken("");setUser(null);setStores([]);setAdmins({});setOrders([]);setCustomers([]);setSalesReport(null);setCatalog(null);setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");setCustomerName("");setCustomerPhone("");setMessage("از پنل خارج شدی.");setError("");}
 
   return <><style>{css}</style><div className="app"><div className="shell">
     <header className="top"><div className="brand"><div className="logo">🍍</div><div><h1>Tropical Modern</h1><div className="sub">پنل مدیریت پلتفرم میوه‌آرایی · اتصال زنده به API</div></div></div>
