@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Run after backend npm dependencies are installed and production env vars are injected.
+# This checks configuration and live PostgreSQL connectivity without printing secrets.
+
+fail() { echo "PREFLIGHT FAILED: $*" >&2; exit 1; }
+pass() { echo "[OK] $*"; }
+
+command -v node >/dev/null || fail "Node.js is missing"
+command -v npm >/dev/null || fail "npm is missing"
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+(( NODE_MAJOR >= 20 )) || fail "Node.js 20+ required (found $(node --version))"
+pass "Node.js $(node --version)"
+
+[[ "${NODE_ENV:-}" == "production" ]] || fail "NODE_ENV must be production"
+[[ -n "${DATABASE_URL:-}" ]] || fail "DATABASE_URL is required; in-memory persistence is not production-safe"
+[[ "$DATABASE_URL" == postgres://* || "$DATABASE_URL" == postgresql://* ]] || fail "DATABASE_URL must use postgres:// or postgresql://"
+[[ -n "${JWT_SECRET:-}" && ${#JWT_SECRET} -ge 32 ]] || fail "JWT_SECRET must be at least 32 characters"
+[[ -n "${CORS_ORIGIN:-}" && "$CORS_ORIGIN" != "*" ]] || fail "CORS_ORIGIN must be set to trusted explicit origin(s), not wildcard"
+[[ "${DATABASE_SSL:-false}" == "true" || "${DATABASE_SSL:-false}" == "false" ]] || fail "DATABASE_SSL must be true or false"
+pass "Required production environment variables are present (values withheld)"
+
+node <<'NODE'
+const { Client } = require('./02-BACKEND/node_modules/pg');
+const ssl = process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false;
+const client = new Client({ connectionString: process.env.DATABASE_URL, ssl, connectionTimeoutMillis: 10000 });
+(async () => {
+  try {
+    await client.connect();
+    await client.query('SELECT 1');
+    const result = await client.query("SELECT to_regclass('public.stores') AS stores, to_regclass('public.orders') AS orders, to_regclass('public.users') AS users, to_regclass('public.store_catalogs') AS store_catalogs");
+    const schema = result.rows[0];
+    const missing = Object.entries(schema).filter(([, value]) => value === null).map(([name]) => name);
+    if (missing.length) throw new Error('Missing migrated tables: ' + missing.join(', '));
+    console.log('[OK] PostgreSQL connectivity and required schema tables verified');
+  } catch (error) {
+    console.error('PREFLIGHT FAILED: PostgreSQL connection/schema check failed: ' + error.message);
+    process.exitCode = 1;
+  } finally {
+    await client.end().catch(() => {});
+  }
+})();
+NODE
