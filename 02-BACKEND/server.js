@@ -65,7 +65,10 @@ app.post("/api/v1/stores", authenticate, requireRole("owner_admin"), async (req,
  const persisted=await database.listStores();
  if((persisted || [...stores.values()]).some(s=>s.slug===slug))return error(res,409,"این شناسه قبلاً ثبت شده است");
  const store={id:randomUUID(),name:name.trim(),slug,active:true,createdAt:new Date().toISOString()};
- if(database.isEnabled()) { const saved=await database.insertStore(store); return res.status(201).json(saved); }
+ if(database.isEnabled()) {
+  try { const saved=await database.insertStore(store); return res.status(201).json(saved); }
+  catch(err) { if(err.code==="23505")return error(res,409,"این شناسه قبلاً ثبت شده است"); throw err; }
+ }
  stores.set(store.id,store);res.status(201).json(store);
 });
 app.post("/api/v1/auth/password", authenticate, async (req,res)=>{
@@ -104,7 +107,9 @@ app.post("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admi
  if(!store)return error(res,404,"فروشگاه فعال یافت نشد");
  if(await database.findUserByEmail(email))return error(res,409,"این ایمیل قبلاً ثبت شده است");
  const credentials=require("./06-MIDDLEWARE/credentials").hashPassword(password);
- const user=await database.insertUser({id:randomUUID(),email,passwordHash:credentials.hash,passwordSalt:credentials.salt,role:"store_admin",storeId:req.params.storeId,active:true});
+ let user;
+ try { user=await database.insertUser({id:randomUUID(),email,passwordHash:credentials.hash,passwordSalt:credentials.salt,role:"store_admin",storeId:req.params.storeId,active:true}); }
+ catch(err) { if(err.code==="23505")return error(res,409,"این ایمیل قبلاً ثبت شده است"); throw err; }
  res.status(201).json(user);
 });
 app.get("/api/v1/stores/:storeId/orders", authenticate, async (req,res)=>{
