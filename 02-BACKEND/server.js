@@ -68,6 +68,17 @@ app.post("/api/v1/stores", authenticate, requireRole("owner_admin"), async (req,
  if(database.isEnabled()) { const saved=await database.insertStore(store); return res.status(201).json(saved); }
  stores.set(store.id,store);res.status(201).json(store);
 });
+app.post("/api/v1/auth/password", authenticate, async (req,res)=>{
+ if(!database.isEnabled())return error(res,503,"تغییر گذرواژه نیازمند پایگاه داده است");
+ const currentPassword=req.body?.currentPassword, newPassword=req.body?.newPassword;
+ if(typeof currentPassword!=="string" || typeof newPassword!=="string" || newPassword.length<12 || newPassword.length>1024)return error(res,400,"گذرواژه فعلی و گذرواژه جدید حداقل ۱۲ کاراکتری الزامی است");
+ const user=await database.findUserById(req.auth.sub);
+ if(!user || !user.active || !verifyPassword(currentPassword,user.passwordSalt,user.passwordHash))return error(res,401,"گذرواژه فعلی نادرست است");
+ if(currentPassword===newPassword)return error(res,400,"گذرواژه جدید باید با گذرواژه فعلی متفاوت باشد");
+ const credentials=require("./06-MIDDLEWARE/credentials").hashPassword(newPassword);
+ await database.updateUserPassword(user.id,credentials.hash,credentials.salt);
+ res.json({message:"گذرواژه با موفقیت تغییر کرد"});
+});
 app.post("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admin"), async (req,res)=>{
  if(!database.isEnabled())return error(res,503,"ساخت حساب مدیر فروشگاه نیازمند پایگاه داده است");
  const email=normalizeEmail(req.body?.email), password=req.body?.password;
