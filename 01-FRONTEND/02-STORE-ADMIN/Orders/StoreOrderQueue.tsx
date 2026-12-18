@@ -21,7 +21,7 @@ const labels: Record<StoreOrderStatus, string> = {
 };
 
 const money = (value: number) =>
-  new Intl.NumberFormat("fa-IR").format(value) + " تومان";
+  new Intl.NumberFormat("fa-IR").format(value) + " ریال";
 
 type Props = {
   orders?: StoreOrder[];
