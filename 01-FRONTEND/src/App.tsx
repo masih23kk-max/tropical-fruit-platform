@@ -54,7 +54,8 @@ export default function App(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [catalog, setCatalog] = useState<Catalog|null>(null);\n  const [draftPrices, setDraftPrices] = useState<Record<string,string>>({});
+  const [catalog, setCatalog] = useState<Catalog|null>(null);
+  const [draftPrices, setDraftPrices] = useState<Record<string,string>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [salesReport, setSalesReport] = useState<SalesReport|null>(null);
   const [orderSearch, setOrderSearch] = useState("");
