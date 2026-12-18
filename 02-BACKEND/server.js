@@ -64,6 +64,15 @@ function pagination(req) {
  return {limit,offset};
 }
 app.get("/health",(_req,res)=>res.json({status:"ok",service:"tropical-modern-api",timestamp:new Date().toISOString()}));
+app.get("/health/live",(_req,res)=>res.status(200).json({status:"ok",service:"tropical-modern-api"}));
+app.get("/health/ready",async (_req,res)=>{
+ try {
+  if(database.isEnabled())await database.ping();
+  res.status(200).json({status:"ready",service:"tropical-modern-api",storage:database.isEnabled()?"postgresql":"in-memory"});
+ } catch {
+  res.status(503).json({status:"not_ready",service:"tropical-modern-api",storage:"unavailable"});
+ }
+});
 app.get("/api/v1/catalog",(req,res)=>res.json(defaultCatalog));
 app.get("/api/v1/stores/:storeId/catalog", authenticate, async (req,res)=>{
  const storeId=req.params.storeId;
