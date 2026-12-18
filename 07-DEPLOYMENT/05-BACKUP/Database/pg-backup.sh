@@ -38,8 +38,8 @@ command -v sha256sum >/dev/null || { echo "ERROR: sha256sum is required." >&2; e
 pg_dump --dbname="$DATABASE_URL" --format=custom --no-owner --no-acl --file="$TEMP"
 pg_restore --list "$TEMP" >/dev/null
 HASH="$(sha256sum "$TEMP" | cut -d ' ' -f 1)"
-HASH_CHECK="$(sha256sum "$TEMP" | cut -d ' ' -f 1)"
-[[ "$HASH" == "$HASH_CHECK" ]] || { echo "ERROR: Backup checksum verification failed." >&2; exit 5; }
+printf '%s  %s\\n' "$HASH" "$(basename "$TEMP")" > "$CHECKSUM_TEMP"
+(cd "$BACKUP_DIR" && sha256sum --check "$(basename "$CHECKSUM_TEMP")" >/dev/null) || { echo "ERROR: Backup checksum verification failed." >&2; exit 5; }
 printf '%s  %s\\n' "$HASH" "$(basename "$DEST")" > "$CHECKSUM_TEMP"
 mv "$TEMP" "$DEST"
 mv "$CHECKSUM_TEMP" "$DEST.sha256"
