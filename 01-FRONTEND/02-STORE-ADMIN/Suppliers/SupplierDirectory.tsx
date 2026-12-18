@@ -66,7 +66,7 @@ export default function SupplierDirectory({
     })
     .sort((a, b) => a.name.localeCompare(b.name)), [suppliers, status, query]);
 
-  const updateForm = <K extends keyof SupplierInput>(key: K, value: SupplierInput[K]) => {
+  const updateForm = <K extends keyof SupplierInput,>(key: K, value: SupplierInput[K]) => {
     setForm(current => ({ ...current, [key]: value }));
   };
 
@@ -79,9 +79,19 @@ export default function SupplierDirectory({
   };
 
   const startEdit = (supplier: StoreSupplier) => {
-    const { id, createdAt, ...input } = supplier;
-    setEditingId(id);
-    setForm({ ...input, categories: [...input.categories] });
+    const input: SupplierInput = {
+      name: supplier.name,
+      contactName: supplier.contactName,
+      phone: supplier.phone,
+      email: supplier.email || "",
+      address: supplier.address || "",
+      categories: [...supplier.categories],
+      paymentTerms: supplier.paymentTerms || "",
+      notes: supplier.notes || "",
+      isActive: supplier.isActive
+    };
+    setEditingId(supplier.id);
+    setForm(input);
     setError("");
     setSuccess("");
     setShowForm(true);
