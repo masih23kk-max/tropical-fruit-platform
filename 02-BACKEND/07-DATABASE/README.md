@@ -7,7 +7,7 @@ The API uses PostgreSQL when `DATABASE_URL` is set. Otherwise, it deliberately u
 1. Create a PostgreSQL database and a dedicated application role with least-privilege access.
 2. Configure `DATABASE_URL` in the deployment environment (do not commit credentials).
 3. Set `DATABASE_SSL=true` when the provider requires TLS. The adapter verifies the server certificate.
-4. Apply `001-initial-schema.sql`, then `002-auth-users.sql`, `003-auth-version.sql`, and `004-store-catalog.sql` in order to the database using your migration process or `psql`.
+4. Apply all four SQL migrations in deterministic order from the repository root with `bash 07-DEPLOYMENT/Build/apply-migrations.sh`; this requires `psql` and uses `ON_ERROR_STOP` to stop on the first SQL error.
 5. Deploy the API and verify `GET /health`, then exercise store creation and order creation with valid JWTs.
 6. Back up the database and test restore procedures before production use.
 
