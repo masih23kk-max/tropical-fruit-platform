@@ -272,7 +272,25 @@ app.use((err,_req,res,_next)=>{
 });
 const port=Number(process.env.PORT||4000);
 if (require.main === module) {
- app.listen(port,()=>console.log("Tropical Modern API listening on "+port));
+ const server = app.listen(port,()=>console.log("Tropical Modern API listening on "+port));
+ let shuttingDown = false;
+ async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log("Received "+signal+"; shutting down gracefully");
+  server.close(async (error) => {
+   if (error) {
+    console.error("HTTP server shutdown failed");
+    process.exitCode = 1;
+   }
+   try { await database.close(); }
+   catch { console.error("Database pool shutdown failed"); process.exitCode = 1; }
+  });
+  // Avoid hanging indefinitely if a client keeps an HTTP connection open.
+  setTimeout(() => { console.error("Graceful shutdown timed out"); process.exit(1); }, 25_000).unref();
+ }
+ process.on("SIGTERM", () => shutdown("SIGTERM"));
+ process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 module.exports = app;
