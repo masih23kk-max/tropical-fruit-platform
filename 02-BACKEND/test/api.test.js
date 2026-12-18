@@ -123,6 +123,39 @@ test("owner can create a store; store admin scope protects its orders", async ()
   assert.deepEqual(matchingScope.data, []);
 });
 
+test("store order and customer lists support bounded limit/offset pagination", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Pagination Store", slug: "pagination-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+  const storeId = store.data.id;
+  const manager = token({ role: "store_admin", storeId });
+
+  for (const phone of ["09120000101", "09120000102", "09120000103"]) {
+    const created = await request("/api/v1/orders", {
+      method: "POST", jwt: manager, body: {
+        storeId, customer: { name: "Pagination Buyer", phone },
+        items: [{ fruitId: "banana", grams: 500 }], containerId: "classic",
+      },
+    });
+    assert.equal(created.response.status, 201);
+  }
+
+  const orders = await request("/api/v1/stores/" + storeId + "/orders?limit=1&offset=1", { jwt: manager });
+  assert.equal(orders.response.status, 200);
+  assert.equal(orders.data.length, 1);
+
+  const customers = await request("/api/v1/stores/" + storeId + "/customers?limit=2&offset=1", { jwt: manager });
+  assert.equal(customers.response.status, 200);
+  assert.equal(customers.data.length, 2);
+
+  for (const query of ["?limit=0", "?limit=101", "?offset=-1", "?offset=1.5", "?limit=NaN"]) {
+    const invalid = await request("/api/v1/stores/" + storeId + "/orders" + query, { jwt: manager });
+    assert.equal(invalid.response.status, 400, query);
+  }
+});
+
 test("store catalog prices are isolated by store and used for server-side order totals", async () => {
   const store = await request("/api/v1/stores", {
     method: "POST", body: { name: "Catalog Store", slug: "catalog-shop" },
