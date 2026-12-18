@@ -39,7 +39,8 @@ const decorations = [
  {id:"card",name:"کارت تبریک",price:20000},
  {id:"candle",name:"شمع تزئینی",price:15000}
 ];
-const statuses = ["pending","preparing","ready","completed","cancelled"];\nconst storeCatalogs = new Map();
+const statuses = ["pending","preparing","ready","completed","cancelled"];
+const storeCatalogs = new Map();
 const defaultCatalog = { fruits: catalog, containers, decorations, currency: "IRR" };
 async function catalogForStore(storeId) {
  const persisted=database.isEnabled() ? await database.getStoreCatalog(storeId) : storeCatalogs.get(storeId);
