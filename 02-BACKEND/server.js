@@ -155,6 +155,7 @@ app.get("/api/v1/stores/:storeId/reports/sales", authenticate, async (req,res)=>
 });
 app.post("/api/v1/orders",async (req,res)=>{
  const {storeId,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
+ if(typeof storeId!=="string"||storeId.trim().length<1||storeId.length>64)return error(res,400,"شناسه فروشگاه معتبر الزامی است");
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
  if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
  if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
