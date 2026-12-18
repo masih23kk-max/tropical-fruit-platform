@@ -73,6 +73,16 @@ test("authentication rejects null JWT claims without crashing", async () => {
   assert.equal(malformed.data.error, "ساختار توکن نامعتبر است");
 });
 
+test("authentication rejects array-shaped JWT header and claims", async () => {
+  const malformedHeader = await request("/api/v1/stores", { jwt: tokenWithRawHeader([]) });
+  assert.equal(malformedHeader.response.status, 401);
+  assert.equal(malformedHeader.data.error, "ساختار توکن نامعتبر است");
+
+  const malformedClaims = await request("/api/v1/stores", { jwt: tokenWithRawClaims([]) });
+  assert.equal(malformedClaims.response.status, 401);
+  assert.equal(malformedClaims.data.error, "ساختار توکن نامعتبر است");
+});
+
 test("store listing requires owner authentication", async () => {
   const anonymous = await request("/api/v1/stores");
   assert.equal(anonymous.response.status, 401);
