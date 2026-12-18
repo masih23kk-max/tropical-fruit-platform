@@ -161,7 +161,12 @@ setDraftActive(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,x.activ
       const items=Object.entries(selectedFruits).filter(([,grams])=>grams>0).map(([fruitId,grams])=>({fruitId,grams}));
       const created=await call<Order>("/api/v1/orders",token,{method:"POST",body:JSON.stringify({storeId:user.storeId,customer:{name:customerName,phone:customerPhone},items,containerId,decorationIds,quantity:orderQuantity,note:orderNote})});
       setCustomerName("");setCustomerPhone("");setSelectedFruits({});setDecorationIds([]);setOrderQuantity(1);setOrderNote("");
-      await refreshOrders(token,user.storeId);await refreshCustomers(token,user.storeId);await refreshSalesReport(token,user.storeId);setMessage(`سفارش ${created.code} با موفقیت ثبت شد.`);
+      setMessage(`سفارش ${created.code} با موفقیت ثبت شد.`);
+      try {
+        await Promise.all([refreshOrders(token,user.storeId),refreshCustomers(token,user.storeId),refreshSalesReport(token,user.storeId)]);
+      } catch {
+        setError(`سفارش ${created.code} ثبت شد، اما تازه‌سازی فهرست سفارش‌ها یا گزارش‌ها ناموفق بود. از ثبت دوباره سفارش خودداری کنید.`);
+      }
     } catch(e){setError(e instanceof Error?e.message:"ثبت سفارش ناموفق بود");}
     finally{setBusy(false);}
   }
