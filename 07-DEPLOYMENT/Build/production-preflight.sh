@@ -41,9 +41,25 @@ const client = new Client({ connectionString: process.env.DATABASE_URL, ssl, con
     await client.query('SELECT 1');
     const result = await client.query("SELECT to_regclass('public.stores') AS stores, to_regclass('public.orders') AS orders, to_regclass('public.users') AS users, to_regclass('public.store_catalogs') AS store_catalogs");
     const schema = result.rows[0];
-    const missing = Object.entries(schema).filter(([, value]) => value === null).map(([name]) => name);
-    if (missing.length) throw new Error('Missing migrated tables: ' + missing.join(', '));
-    console.log('[OK] PostgreSQL connectivity and required schema tables verified');
+    const missingTables = Object.entries(schema).filter(([, value]) => value === null).map(([name]) => name);
+    if (missingTables.length) throw new Error('Missing migrated tables: ' + missingTables.join(', '));
+    const requiredColumns = [
+      ['users', 'auth_version'],
+      ['orders', 'order_data'],
+      ['orders', 'store_id'],
+      ['store_catalogs', 'store_id'],
+      ['store_catalogs', 'catalog_data'],
+    ];
+    const missingColumns = [];
+    for (const [table, column] of requiredColumns) {
+      const found = await client.query(
+        'SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 AND column_name = $3',
+        ['public', table, column],
+      );
+      if (!found.rowCount) missingColumns.push(table + '.' + column);
+    }
+    if (missingColumns.length) throw new Error('Missing migrated columns: ' + missingColumns.join(', '));
+    console.log('[OK] PostgreSQL connectivity and required migrated tables/columns verified');
   } catch (error) {
     console.error('PREFLIGHT FAILED: PostgreSQL connection/schema check failed: ' + error.message);
     process.exitCode = 1;
