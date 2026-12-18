@@ -78,7 +78,9 @@ app.post("/api/v1/auth/password", authenticate, async (req,res)=>{
  const credentials=require("./06-MIDDLEWARE/credentials").hashPassword(newPassword);
  const updated=await database.updateUserPassword(user.id,credentials.hash,credentials.salt);
  if(!updated)return error(res,404,"حساب مدیر یافت نشد");
- const accessToken=issueToken(updated,process.env.JWT_SECRET);
+ const secret=process.env.JWT_SECRET;
+ if(!secret || secret.length<32)return error(res,503,"احراز هویت در سرور پیکربندی نشده است");
+ const accessToken=issueToken(updated,secret);
  res.json({message:"گذرواژه با موفقیت تغییر کرد",accessToken,tokenType:"Bearer",expiresIn:28800});
 });
 app.get("/api/v1/stores/:storeId/admins", authenticate, requireRole("owner_admin"), async (req,res)=>{
