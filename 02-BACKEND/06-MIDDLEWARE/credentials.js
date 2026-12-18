@@ -30,7 +30,7 @@ function issueToken(user, secret, expiresInSeconds = 8 * 60 * 60) {
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const payload = Buffer.from(JSON.stringify({
-    sub: user.id, email: user.email, role: user.role,
+    sub: user.id, email: user.email, role: user.role, authVersion: Number.isInteger(user.authVersion) ? user.authVersion : 0,
     ...(user.storeId ? { storeId: user.storeId } : {}),
     iat: now, exp: now + expiresInSeconds,
   })).toString("base64url");
