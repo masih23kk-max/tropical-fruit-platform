@@ -28,6 +28,8 @@ Use this checklist for every release of the in-store POS. A release is not produ
 - [ ] Verify customer name/phone are optional/use only for loyalty and pickup as intended; do not use real customer data for test orders.
 - [ ] Verify reports for the test transaction and remove/void the test data through approved application procedures.
 - [ ] Confirm backup job, off-host copy, alerting, and logs have no new errors.
+- [ ] Confirm a recent restore drill passed and recovery time is within the business-approved RTO; see [Database Backup Restore Drill](./DATABASE-RESTORE-DRILL.md).
+- [ ] Verify sales report totals against a controlled sample that includes more than 100 orders when available, ensuring reports are not constrained by order-list pagination.
 
 ## Rollback and sign-off
 
