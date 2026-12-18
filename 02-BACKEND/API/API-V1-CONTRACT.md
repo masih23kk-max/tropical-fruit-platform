@@ -4,7 +4,7 @@ Base path: `/api/v1`
 Health probe: `GET /health`  
 Currency: IRR (prices are integer rials).
 
-> Current implementation note: stores and orders are held in process memory. They are lost on restart and are not shared across instances. Do not deploy as production storage until a persistent database adapter, authentication, and authorization are in place.
+When `DATABASE_URL` is configured, stores and orders are persisted in PostgreSQL. Without it, the API falls back to in-memory storage for local tests/development. Apply `07-DATABASE/001-initial-schema.sql` before enabling the database adapter. Authentication and authorization are enabled for store administration and order status/listing routes.
 
 ## Catalog
 
@@ -24,7 +24,7 @@ Request:
 Slug must match `^[a-z0-9-]{2,30}$`; duplicate slugs return `409`.
 
 ### `GET /stores/:storeId/orders`
-Returns orders for the given store. Authentication and store-level authorization are not implemented yet.
+Returns orders for the given store. Requires bearer JWT. `owner_admin` may list any store orders; `store_admin` is restricted to its own `storeId` claim.
 
 ## Orders
 
