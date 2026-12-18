@@ -68,8 +68,26 @@ async function updateOrderStatus(order) {
   return order;
 }
 
+async function findUserByEmail(email) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    'SELECT id, email, password_hash AS "passwordHash", password_salt AS "passwordSalt", role, store_id AS "storeId", active FROM users WHERE email = $1',
+    [email]
+  );
+  return rows[0] || null;
+}
+
+async function insertUser(user) {
+  if (!pool) return null;
+  const { rows } = await pool.query(
+    'INSERT INTO users (id, email, password_hash, password_salt, role, store_id, active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, email, role, store_id AS "storeId", active',
+    [user.id, user.email, user.passwordHash, user.passwordSalt, user.role, user.storeId, user.active]
+  );
+  return rows[0];
+}
+
 async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, close };
+module.exports = { isEnabled, listStores, insertStore, findStore, listOrders, insertOrder, findOrder, updateOrderStatus, findUserByEmail, insertUser, close };
