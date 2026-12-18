@@ -158,3 +158,16 @@ test("login and store-admin provisioning require persistent database configurati
   });
   assert.equal(owner.response.status, 503);
 });
+
+test("password change requires authenticated persistent account", async () => {
+  const anonymous = await request("/api/v1/auth/password", {
+    method: "POST", body: { currentPassword: "old-password-long", newPassword: "new-password-long" },
+  });
+  assert.equal(anonymous.response.status, 401);
+
+  const authenticated = await request("/api/v1/auth/password", {
+    method: "POST", body: { currentPassword: "old-password-long", newPassword: "new-password-long" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(authenticated.response.status, 503);
+});
