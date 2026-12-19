@@ -15,7 +15,7 @@ mode="$(stat -c '%a' .env 2>/dev/null)" || fail "GNU/Linux stat is required"
 (( 10#$mode <= 600 )) || fail ".env permissions are too open (current mode $mode); run chmod 600 .env"
 
 # Ensure the template placeholders were not accidentally left in place.
-grep -Eq 'REPLACE_WITH|your-domain\\.example' .env && fail "Template placeholders remain in .env"
+grep -Eq 'REPLACE_WITH|your-domain\.example' .env && fail "Template placeholders remain in .env"
 
 required=(POSTGRES_DB POSTGRES_ADMIN_USER POSTGRES_PASSWORD APP_DB_USER APP_DB_PASSWORD DATABASE_URL JWT_SECRET CORS_ORIGIN BOOTSTRAP_OWNER_EMAIL BOOTSTRAP_OWNER_PASSWORD)
 for key in "${required[@]}"; do
@@ -38,7 +38,7 @@ owner_password="$(get_env_value BOOTSTRAP_OWNER_PASSWORD)"
 (( ${#app_password} >= 24 )) || fail "APP_DB_PASSWORD must be at least 24 characters"
 (( ${#jwt_secret} >= 32 )) || fail "JWT_SECRET must be at least 32 characters"
 (( ${#owner_password} >= 12 && ${#owner_password} <= 1024 )) || fail "BOOTSTRAP_OWNER_PASSWORD must be 12–1024 characters"
-[[ "$owner_email" =~ ^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$ ]] || fail "BOOTSTRAP_OWNER_EMAIL must be a valid email address"
+[[ "$owner_email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || fail "BOOTSTRAP_OWNER_EMAIL must be a valid email address"
 expected_db_url="postgresql://${app_user}:${app_password}@db:5432/${postgres_db}"
 [[ "$db_url" == "$expected_db_url" ]] || fail "DATABASE_URL must exactly match the app role, APP_DB_PASSWORD, Compose db host, and POSTGRES_DB (use URL-safe random characters)"
 [[ "$cors_origin" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || fail "CORS_ORIGIN must be a valid HTTPS origin without a path, query, fragment, or trailing slash"
