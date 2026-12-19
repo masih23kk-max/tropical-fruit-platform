@@ -31,7 +31,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Install dependencies
         run: npm install
       - name: Check deployment shell scripts
@@ -129,7 +129,7 @@ jobs:
       - name: Set up Node.js for API integration checks
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Install backend dependencies
         run: npm --prefix 02-BACKEND install
       - name: Generate isolated test credentials
@@ -152,7 +152,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Install frontend dependencies
         run: npm install --prefix 01-FRONTEND
       - name: Type-check and build frontend
