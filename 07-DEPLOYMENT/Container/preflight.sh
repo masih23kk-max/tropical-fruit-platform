@@ -3,8 +3,8 @@ set -Eeuo pipefail
 
 # Deployment-side sanity checks before the first Compose launch.
 # Run from repository root on Linux after creating .env.
-fail() { printf 'DEPLOYMENT PREFLIGHT FAILED: %s\\n' "$*" >&2; exit 1; }
-pass() { printf 'PASS: %s\\n' "$*"; }
+fail() { printf 'DEPLOYMENT PREFLIGHT FAILED: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
 
 [[ -f .env ]] || fail "Missing .env; copy .env.production.example and configure real values"
 command -v docker >/dev/null 2>&1 || fail "Docker Engine CLI is not installed"
@@ -47,4 +47,4 @@ expected_db_url="postgresql://${app_user}:${app_password}@db:5432/${postgres_db}
 docker compose config --quiet || fail "docker compose config did not validate"
 pass "Compose configuration and required deployment variables are valid"
 pass "Secrets file permissions are restricted"
-printf 'Next: docker compose build && docker compose up -d\\n'
+printf 'Next: docker compose build && docker compose up -d\n'
