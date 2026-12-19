@@ -96,7 +96,7 @@ echo "PASS: concurrent backup is rejected by the exclusive lock."
 # Reject invalid retention values and missing database configuration before creating artifacts.
 for invalid_retention in 0 -1 1.5 abc; do
   set +e
-  invalid_output="$(PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" \\
+  invalid_output="$(PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" \
     bash "$SCRIPT_DIR/pg-backup.sh" "$WORK/invalid-retention" "$invalid_retention" 2>&1)"
   invalid_status=$?
   set -e
