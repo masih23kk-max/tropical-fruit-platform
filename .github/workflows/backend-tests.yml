@@ -8,6 +8,7 @@ on:
       - "01-FRONTEND/**"
       - "07-DEPLOYMENT/Build/**"
       - "07-DEPLOYMENT/05-BACKUP/Database/**"
+      - "07-DEPLOYMENT/02-OPERATIONS/RELEASE-CHECKLIST.md"
       - "07-DEPLOYMENT/Server/**"
       - ".github/workflows/backend-tests.yml"
   pull_request:
