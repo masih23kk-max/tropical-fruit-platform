@@ -56,6 +56,12 @@ async function findStore(id) {
   return rows[0] || null;
 }
 
+async function findStoreBySlug(slug) {
+  if (!pool) return null;
+  const { rows } = await pool.query("SELECT id, name, slug, active FROM stores WHERE slug = $1 AND active = TRUE", [slug]);
+  return rows[0] || null;
+}
+
 async function listOrders(storeId, limit = 100, offset = 0) {
   if (!pool) return null;
   const { rows } = await pool.query(
@@ -186,4 +192,4 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isEnabled, ping, listStores, insertStore, findStore, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, getSalesReport, close };
+module.exports = { isEnabled, ping, listStores, insertStore, findStore, findStoreBySlug, listOrders, listCustomers, insertOrder, findOrder, updateOrderStatus, findUserByEmail, findUserById, updateUserPassword, updateUserActive, listStoreAdmins, insertUser, getStoreCatalog, saveStoreCatalog, getSalesReport, close };
