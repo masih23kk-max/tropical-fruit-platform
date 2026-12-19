@@ -1,0 +1,50 @@
+name: Build release package
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "01-FRONTEND/**"
+      - "02-BACKEND/**"
+      - "07-DEPLOYMENT/**"
+      - "08-DOCUMENTATION/**"
+      - "README.md"
+      - ".github/workflows/build-release-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install and build frontend
+        run: |
+          npm install --prefix 01-FRONTEND
+          npm run build --prefix 01-FRONTEND
+      - name: Install and test backend
+        run: |
+          npm install --prefix 02-BACKEND
+          npm test --prefix 02-BACKEND
+      - name: Assemble source release archive
+        run: |
+          mkdir -p release-output
+          printf 'Release commit: %s\nWorkflow run: %s\nBranch: %s\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$GITHUB_REF_NAME" > RELEASE-INFO.txt
+          zip -qr release-output/tropical-modern-release.zip . \
+            -x './.git/*' './.git' './release-output/*' \
+               '*/node_modules/*' '*/node_modules' \
+               './01-FRONTEND/node_modules/*' './02-BACKEND/node_modules/*'
+          sha256sum release-output/tropical-modern-release.zip > release-output/tropical-modern-release.zip.sha256
+      - name: Upload complete project package
+        uses: actions/upload-artifact@v4
+        with:
+          name: tropical-modern-release-${{ github.sha }}
+          path: release-output/*
+          if-no-files-found: error
+          retention-days: 30
