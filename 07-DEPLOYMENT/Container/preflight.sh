@@ -22,6 +22,18 @@ for key in "${required[@]}"; do
   grep -Eq "^${key}=[^[:space:]]+.*$" .env || fail "$key is missing or empty in .env"
 done
 
+get_env_value() {
+  awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' .env
+}
+db_password="$(get_env_value POSTGRES_PASSWORD)"
+db_url="$(get_env_value DATABASE_URL)"
+jwt_secret="$(get_env_value JWT_SECRET)"
+cors_origin="$(get_env_value CORS_ORIGIN)"
+(( ${#db_password} >= 24 )) || fail "POSTGRES_PASSWORD must be at least 24 characters"
+(( ${#jwt_secret} >= 32 )) || fail "JWT_SECRET must be at least 32 characters"
+[[ "$db_url" == *"$db_password"* ]] || fail "DATABASE_URL password must match POSTGRES_PASSWORD (use URL-safe random characters)"
+[[ "$cors_origin" == https://* ]] || fail "Production CORS_ORIGIN must use HTTPS"
+
 # Compose itself resolves interpolation and validates service configuration.
 docker compose config --quiet || fail "docker compose config did not validate"
 pass "Compose configuration and required deployment variables are valid"
