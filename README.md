@@ -45,7 +45,7 @@ For a production-like deployment, PostgreSQL is required. Apply SQL migrations f
 bash 07-DEPLOYMENT/Build/apply-migrations.sh
 ```
 
-See the [Production Deployment Runbook](07-DEPLOYMENT/01-ENVIRONMENTS/Production/README.md) for owner bootstrap, environment configuration, hosting topology, preflight, HTTPS, release verification, backup, and rollback steps.
+See the [Production Deployment Runbook](07-DEPLOYMENT/01-ENVIRONMENTS/Production/README.md) for owner bootstrap, environment configuration, hosting topology, preflight, HTTPS, release verification, backup, and rollback steps. For a containerized production setup, see the [Docker Compose Deployment Guide](07-DEPLOYMENT/Container/README.md); the root `compose.yaml`, backend/frontend Dockerfiles, and container build workflow provide an additional deployment path.
 
 ## Important production note
 
