@@ -1,0 +1,35 @@
+name: Container build validation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feat/tropical-modern-ui-mvp
+      - chore/deployment-ready-container-stack
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: |
+          cp .env.production.example .env
+          docker compose config --quiet
+
+      - name: Build backend image
+        run: docker build --file 02-BACKEND/Dockerfile --tag tropical-modern-api:ci .
+
+      - name: Build frontend image
+        run: docker build --file 01-FRONTEND/Dockerfile --tag tropical-modern-web:ci .
