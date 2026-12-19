@@ -1,0 +1,94 @@
+name: Deploy production (manual VPS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Type DEPLOY to authorize deployment to the configured production VPS"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tropical-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm_deploy == 'DEPLOY'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install backend dependencies and run tests
+        working-directory: 02-BACKEND
+        run: |
+          npm install
+          npm test
+
+      - name: Install frontend dependencies and build
+        run: |
+          npm install --prefix 01-FRONTEND
+          npm run build --prefix 01-FRONTEND
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.PRODUCTION_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload release files
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$SSH_HOST"
+          test -n "$SSH_USER"
+          SSH=(ssh -i ~/.ssh/id_deploy -o BatchMode=yes)
+          RSYNC_RSH="ssh -i ~/.ssh/id_deploy -o BatchMode=yes"
+          "${SSH[@]}" "$SSH_USER@$SSH_HOST" 'mkdir -p /opt/tropical-modern/02-BACKEND /opt/tropical-modern/07-DEPLOYMENT/Build /var/www/tropical-modern/dist'
+          rsync -az --delete -e "$RSYNC_RSH" 01-FRONTEND/dist/ "$SSH_USER@$SSH_HOST:/var/www/tropical-modern/dist/"
+          rsync -az --delete --exclude=node_modules/ -e "$RSYNC_RSH" 02-BACKEND/ "$SSH_USER@$SSH_HOST:/opt/tropical-modern/02-BACKEND/"
+          rsync -az -e "$RSYNC_RSH" 07-DEPLOYMENT/Build/apply-migrations.sh "$SSH_USER@$SSH_HOST:/opt/tropical-modern/07-DEPLOYMENT/Build/apply-migrations.sh"
+
+      - name: Apply migrations and restart API
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          set -Eeuo pipefail
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          cd /opt/tropical-modern/02-BACKEND
+          npm install --omit=dev
+          # The environment file is root-protected; run migration with root access.
+          sudo -n bash -c 'set -a; . /etc/tropical-modern/api.env; set +a; bash /opt/tropical-modern/07-DEPLOYMENT/Build/apply-migrations.sh'
+          sudo -n systemctl restart tropical-modern-api
+          sudo -n systemctl is-active --quiet tropical-modern-api
+          curl --fail --silent --show-error http://127.0.0.1:4000/health >/dev/null
+          REMOTE
+
+      - name: Verify public health endpoint
+        env:
+          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$PRODUCTION_URL"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 "$PRODUCTION_URL/health"
