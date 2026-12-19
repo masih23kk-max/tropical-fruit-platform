@@ -18,7 +18,9 @@ cp .env.production.example .env
 chmod 600 .env
 ```
 
-Edit `.env` and replace every `REPLACE_...` value. The `DATABASE_URL` password must exactly match `POSTGRES_PASSWORD`; the host in this URL must be `db` (the Compose service name). Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Generate `JWT_SECRET` with a cryptographically secure random generator (at least 32 characters). Do not commit the real `.env` file.
+Edit `.env` and replace every `REPLACE_...` value. Use two distinct URL-safe hexadecimal passwords (e.g. `openssl rand -hex 32>): one for the PostgreSQL bootstrap superuser (`POSTGRES_PASSWORD`) and one for the least-privilege app/migration role (`APP_DB_PASSWORD`). The `DATABASE_URL` password must exactly match `APP_DB_PASSWORD`; the host in this URL must be `db` (the Compose service name). The initialization script creates `APP_DB_USER` and makes it owner of the application database; API and migration connections do not use the bootstrap superuser. Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Generate `JWT_SECRET` independently with a cryptographically secure random generator (at least 32 characters). Do not commit the real `.env` file.
+
+The PostgreSQL initialization script runs only when the named data volume is initialized for the first time. If you reuse an existing volume, provision the application role and database ownership manually before deploying this Compose configuration.
 
 Run the deployment preflight (it checks required variables, template placeholders, Docker Compose availability, and `.env` permissions):\n\n```bash\nbash 07-DEPLOYMENT/Container/preflight.sh\n```\n\nValidate configuration and build the images:
 
