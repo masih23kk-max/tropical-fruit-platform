@@ -21,7 +21,7 @@ Edit `.env` and replace every `REPLACE_...` value. Generate two distinct URL-saf
 
 The PostgreSQL initialization script runs only when the named data volume is initialized for the first time. If you reuse an existing volume, provision the application role and database ownership manually before deploying this Compose configuration.
 
-Run the deployment preflight (required keys, placeholders, secrets length and matching, HTTPS origin, Compose syntax, and `.env` permissions):
+Run the deployment preflight (required keys including the initial owner credentials, owner email/password format and length, placeholders, secrets length and matching, HTTPS origin, Compose syntax, and `.env` permissions):
 
 ```bash
 bash 07-DEPLOYMENT/Container/preflight.sh
@@ -46,7 +46,7 @@ The migration service waits for PostgreSQL health and applies the four numbered 
 
 ## Provision the first owner
 
-Set `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` in the protected `.env` file, then run:
+Set a valid `BOOTSTRAP_OWNER_EMAIL` and a unique `BOOTSTRAP_OWNER_PASSWORD` of 12–1024 characters in the protected `.env` file, then run:
 
 ```bash
 docker compose run --rm api npm run bootstrap:owner
