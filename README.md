@@ -1,52 +1,92 @@
 # Tropical Modern
 
-Tropical Modern is a multi-store, in-person POS and order intake system for fruit arrangements. Customers do not create accounts or sign in: staff capture customer name and phone only for pickup and the customer club. Platform accounts are limited to the owner administrator and each store's manager.
+Multi-store POS and order management for fruit arrangements. This repository contains the React web app, Node.js REST API, PostgreSQL migrations, tests, and deployment runbooks.
 
-## Current application
+## Start here
 
-- **Frontend:** React 19 + TypeScript + Vite admin/POS interface with a dark glassmorphism visual style.
-- **API:** Node.js 20+ and Express REST API.
-- **Persistence:** PostgreSQL for stores, manager accounts, store catalogs, orders, customer-club aggregates, and sales reports.
-- **Security:** Admin-only bearer authentication, role/store scoping, password hashing and rotation, account deactivation/session revocation, server-calculated order totals, rate limiting, Helmet headers, and explicit CORS configuration.
-- **Order workflow:** pending → preparing → ready → completed, with permitted cancellation before completion.
-- **CI:** frontend TypeScript/build, backend API tests, SQL migration execution against a clean PostgreSQL service, and database-backed API smoke checks.
+**Requirements:** Node.js 20+, npm. PostgreSQL is required for persistent data and admin login; without `DATABASE_URL`, the API falls back to in-memory development storage (data is lost on restart).
 
-## Repository paths
+### 1. Configure the API
 
-- `01-FRONTEND/` — React web app.
-- `02-BACKEND/` — Express API, PostgreSQL repository, migrations, tests, and owner bootstrap utility.
-- `07-DEPLOYMENT/` — production runbook, migration/preflight scripts, and PostgreSQL backup/restore guidance.
-- `08-DOCUMENTATION/` — system documentation.
+From the repository root:
 
-## Local development
-
-Backend:
-
-```sh
+```bash
 cd 02-BACKEND
 npm install
 cp .env.example .env
-# Edit .env, then load it into the current shell:
-set -a; source .env; set +a
+```
+
+Edit `02-BACKEND/.env`. For a quick local start, configure a PostgreSQL database and set `DATABASE_URL`; set `JWT_SECRET` to a random string of at least 32 characters. Keep this file private and never commit real credentials.
+
+Load the environment and start the API:
+
+```bash
+set -a
+source .env
+set +a
 npm run dev
 ```
 
-Frontend, in a separate terminal:
+API health endpoint: http://localhost:4000/health
 
-```sh
+### 2. Start the frontend
+
+Open another terminal at the repository root:
+
+```bash
 cd 01-FRONTEND
 npm install
 npm run dev
 ```
 
-For a production-like deployment, PostgreSQL is required. Apply SQL migrations from the repository root with:
+Open the Vite URL printed in the terminal (typically http://localhost:5173). For local frontend-to-API communication, the app uses the API's same-origin/proxy configuration; if your setup uses a separate API origin, configure `VITE_API_BASE_URL` in `01-FRONTEND/.env` before building/running.
 
-```sh
+### 3. Prepare PostgreSQL and create the owner admin
+
+After creating the database and application role, from the repository root run migrations:
+
+```bash
 bash 07-DEPLOYMENT/Build/apply-migrations.sh
 ```
 
-See the [Production Deployment Runbook](07-DEPLOYMENT/01-ENVIRONMENTS/Production/README.md) for owner bootstrap, environment configuration, hosting topology, preflight, HTTPS, release verification, backup, and rollback steps.
+Set `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` in the backend environment (password minimum 12 characters), then run:
 
-## Important production note
+```bash
+cd 02-BACKEND
+npm run bootstrap:owner
+```
 
-This repository's application code and deployment preparation are maintained on the feature branch `feat/tropical-modern-ui-mvp`. A live host, production database, domain DNS, HTTPS certificate, scheduled off-host backups, and actual production deployment must be provisioned and verified separately; CI success is not a production deployment.
+Bootstrap is intended to run once and does not overwrite an existing account. Remove the bootstrap password from the environment afterward.
+
+### 4. Run checks and build
+
+From the repository root:
+
+```bash
+npm --prefix 02-BACKEND test
+npm --prefix 01-FRONTEND run build
+```
+
+## Repository layout
+
+| Directory | Purpose |
+| --- | --- |
+| `01-FRONTEND/` | React 19 + TypeScript + Vite web/POS application |
+| `02-BACKEND/` | Express API, auth, database repository, SQL migrations, owner bootstrap and tests |
+| `07-DEPLOYMENT/` | Migration/preflight scripts, VPS/service/reverse-proxy examples, backup and recovery runbooks |
+| `08-DOCUMENTATION/` | Architecture, API and operational/security documentation |
+| `.github/workflows/` | CI workflows for backend tests and frontend build |
+
+Only active source, executable scripts, tests, and relevant documentation are kept in the tracked tree. Secrets, local environment files, dependencies, and build output should remain untracked.
+
+## Production installation
+
+Read the [Production Deployment Runbook](07-DEPLOYMENT/01-ENVIRONMENTS/Production/README.md) before deploying. It covers environment variables, PostgreSQL migrations, owner provisioning, process management, HTTPS/reverse proxy, preflight checks, backup/restore and release verification.
+
+A hosting plan must support Node.js 20+ execution and PostgreSQL connectivity. Static-only hosting alone is not sufficient for the API. Production DNS, SSL, credentials, database, backups and host setup must be provisioned and verified separately.
+
+## Security
+
+- Never commit `.env` files, production credentials, private keys, or customer data.
+- Use a strong random `JWT_SECRET`, exact trusted `CORS_ORIGIN`, and TLS for production database connections where supported.
+- Use dedicated least-privilege database credentials and configure automated off-host backups plus a restore drill.
