@@ -642,3 +642,30 @@ test("public order endpoint rejects invalid store slug and invalid order details
   });
   assert.equal(invalidCustomer.response.status, 400);
 });
+
+test("public customer ordering requires only phone and registers customer in store club", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "Phone Club Store", slug: "phone-club" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+  const created = await request("/api/v1/public/orders", {
+    method: "POST",
+    body: {
+      storeSlug: "phone-club",
+      customer: { phone: "09121112222" },
+      items: [{ fruitId: "banana", grams: 500 }],
+      containerId: "classic",
+    },
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.data.customer.phone, "09121112222");
+  assert.equal(created.data.customer.name, "عضو باشگاه");
+  const club = await request("/api/v1/stores/" + store.data.id + "/customers", {
+    jwt: token({ role: "store_admin", storeId: store.data.id }),
+  });
+  assert.equal(club.response.status, 200);
+  assert.equal(club.data.length, 1);
+  assert.equal(club.data[0].phone, "09121112222");
+  assert.equal(club.data[0].orderCount, 1);
+});
