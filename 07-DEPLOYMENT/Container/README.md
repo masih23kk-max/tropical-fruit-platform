@@ -1,0 +1,86 @@
+# Container deployment (Docker Compose)
+
+This is an optional, repeatable production deployment path for Tropical Modern. It runs PostgreSQL, the migration job, the Express API, and the static React frontend in containers. The web container proxies `/api/` and `/health` to the API, so the browser uses a same-origin API path.
+
+## Requirements
+
+- A Linux host with Docker Engine and the Docker Compose v2 plugin.
+- A domain and an HTTPS reverse proxy/certificate on the host or provider. The Compose stack intentionally binds the web port to loopback by default; do not expose plain HTTP publicly.
+- A persistent volume for PostgreSQL and a separate/off-host backup destination.
+- A unique database password and JWT secret.
+
+## First-time setup
+
+From the repository root on the server:
+
+```bash
+cp .env.production.example .env
+chmod 600 .env
+```
+
+Edit `.env` and replace every `REPLACE_...` value. The `DATABASE_URL` password must exactly match `POSTGRES_PASSWORD`; the host in this URL must be `db` (the Compose service name). Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Generate `JWT_SECRET` with a cryptographically secure random generator (at least 32 characters). Do not commit the real `.env` file.
+
+Validate configuration and build the images:
+
+```bash
+docker compose config
+docker compose build
+```
+
+Start the stack:
+
+```bash
+docker compose up -d
+docker compose ps
+docker compose logs --tail=100 db migrate api web
+```
+
+The migration service waits for PostgreSQL health and applies the four numbered SQL files in order. The API waits until the migration job succeeds and its health check reports ready. If a migration fails, the migration job exits nonzero and the API is not started.
+
+## Provision the first owner
+
+Set `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` in the protected `.env` file, then run:
+
+```bash
+docker compose run --rm api npm run bootstrap:owner
+```
+
+Verify owner login via the site. Immediately remove `BOOTSTRAP_OWNER_PASSWORD` from `.env` after provisioning (and rotate it if it was exposed). The bootstrap utility does not overwrite an existing owner.
+
+## HTTPS reverse proxy
+
+The web container listens internally on port 80 and is bound to `127.0.0.1:8080` on the host by default. Configure the host's TLS reverse proxy to:
+
+- terminate TLS for the domain and redirect HTTP to HTTPS;
+- proxy requests to `http://127.0.0.1:8080`;
+- preserve the `Host` header and set `X-Forwarded-Proto`;
+- allow normal application requests and use `/health` as a readiness probe.
+
+Do not change `FRONTEND_BIND` to `0.0.0.0` unless a firewall and TLS termination arrangement explicitly require it.
+
+## Operations
+
+```bash
+docker compose ps
+docker compose logs -f api
+docker compose restart api
+docker compose down
+```
+
+`docker compose down` retains the named PostgreSQL volume. **Do not** run `docker compose down -v` on a production server; it deletes the database volume.
+
+For backups, use the PostgreSQL backup and restore runbook at `07-DEPLOYMENT/05-BACKUP/Database/README.md`. Configure a scheduler, off-host encrypted copy, backup-age/failure alerts, and a restore drill separately. Compose does not create these operational controls.
+
+## Go-live checklist
+
+- [ ] Real production secrets are configured in a protected `.env` file with restrictive permissions.
+- [ ] Database password matches the URL and the API connects successfully.
+- [ ] Owner bootstrap was completed once and the bootstrap password removed.
+- [ ] Domain DNS and HTTPS certificate are configured and auto-renewal is verified.
+- [ ] Host reverse proxy forwards the domain to loopback port 8080.
+- [ ] `https://DOMAIN/health` returns success from outside the host.
+- [ ] Owner and store manager workflows pass end-to-end acceptance checks.
+- [ ] Scheduled encrypted off-host backups and a successful restore drill are evidenced.
+- [ ] Monitoring, alerts, release commit, and rollback procedure have an operational owner.
+
+The Compose files provide deployment automation scaffolding; they do not prove the actual provider, DNS, TLS, backups, or production acceptance tests are configured.
