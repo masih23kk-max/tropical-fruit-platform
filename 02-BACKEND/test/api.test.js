@@ -579,3 +579,66 @@ test("production startup configuration bounds PostgreSQL pool size", () => {
     assert.throws(() => app.assertProductionConfiguration({ ...valid, DB_POOL_MAX }), /DB_POOL_MAX must be an integer between 1 and 50/);
   }
 });
+
+
+test("public QR storefront resolves active slug and accepts anonymous customer orders", async () => {
+  const store = await request("/api/v1/stores", {
+    method: "POST", body: { name: "QR Store", slug: "qr-store" },
+    jwt: token({ role: "owner_admin" }),
+  });
+  assert.equal(store.response.status, 201);
+
+  const storefront = await request("/api/v1/public/stores/qr-store/catalog");
+  assert.equal(storefront.response.status, 200);
+  assert.equal(storefront.data.store.id, store.data.id);
+  assert.equal(storefront.data.store.name, "QR Store");
+  assert.ok(Array.isArray(storefront.data.catalog.fruits));
+
+  const missing = await request("/api/v1/public/stores/no-such-store/catalog");
+  assert.equal(missing.response.status, 404);
+
+  const created = await request("/api/v1/public/orders", {
+    method: "POST",
+    body: {
+      storeSlug: "qr-store",
+      customer: { name: "QR Customer", phone: "09120000000" },
+      items: [{ fruitId: "banana", grams: 500 }],
+      containerId: "classic",
+      decorationIds: ["ribbon"],
+      quantity: 1,
+      note: "QR pickup",
+    },
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.data.storeId, store.data.id);
+  assert.equal(created.data.total, 450000 + 90000 + 30000);
+  assert.equal(created.data.status, "pending");
+  assert.match(created.data.code, /^TM-[A-F0-9]{12}$/);
+
+  const managerOrders = await request("/api/v1/stores/" + store.data.id + "/orders", {
+    jwt: token({ role: "store_admin", storeId: store.data.id }),
+  });
+  assert.equal(managerOrders.response.status, 200);
+  assert.equal(managerOrders.data.length, 1);
+  assert.equal(managerOrders.data[0].id, created.data.id);
+});
+
+test("public order endpoint rejects invalid store slug and invalid order details", async () => {
+  const invalidSlug = await request("/api/v1/public/orders", {
+    method: "POST",
+    body: { storeSlug: "../bad", customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 100 }], containerId: "classic" },
+  });
+  assert.equal(invalidSlug.response.status, 400);
+
+  const missingStore = await request("/api/v1/public/orders", {
+    method: "POST",
+    body: { storeSlug: "not-found", customer: { name: "Customer", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 100 }], containerId: "classic" },
+  });
+  assert.equal(missingStore.response.status, 404);
+
+  const invalidCustomer = await request("/api/v1/public/orders", {
+    method: "POST",
+    body: { storeSlug: "qr-store", customer: { name: "A", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 100 }], containerId: "classic" },
+  });
+  assert.equal(invalidCustomer.response.status, 400);
+});
