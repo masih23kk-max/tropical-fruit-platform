@@ -20,7 +20,7 @@ chmod 600 .env
 
 Edit `.env` and replace every `REPLACE_...` value. The `DATABASE_URL` password must exactly match `POSTGRES_PASSWORD`; the host in this URL must be `db` (the Compose service name). Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Generate `JWT_SECRET` with a cryptographically secure random generator (at least 32 characters). Do not commit the real `.env` file.
 
-Validate configuration and build the images:
+Run the deployment preflight (it checks required variables, template placeholders, Docker Compose availability, and `.env` permissions):\n\n```bash\nbash 07-DEPLOYMENT/Container/preflight.sh\n```\n\nValidate configuration and build the images:
 
 ```bash
 docker compose config
@@ -83,4 +83,4 @@ For backups, use the PostgreSQL backup and restore runbook at `07-DEPLOYMENT/05-
 - [ ] Scheduled encrypted off-host backups and a successful restore drill are evidenced.
 - [ ] Monitoring, alerts, release commit, and rollback procedure have an operational owner.
 
-The Compose files provide deployment automation scaffolding; they do not prove the actual provider, DNS, TLS, backups, or production acceptance tests are configured.
+The Compose files provide deployment automation scaffolding; they do not prove the actual provider, DNS, TLS, backups, or production acceptance tests are configured. Dependabot is configured to propose updates for npm dependencies, container base images, and GitHub Actions; review and merge update PRs after CI passes.
