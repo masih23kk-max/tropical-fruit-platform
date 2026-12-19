@@ -26,7 +26,7 @@ Use this checklist for every release of the in-store POS. A release is not produ
 - [ ] Catalog and price list load as expected.
 - [ ] Create one controlled test order; verify it is persisted once and totals/items are correct.
 - [ ] Advance order status through the supported workflow and verify pickup view.
-- [ ] Verify customer name/phone are optional/use only for loyalty and pickup as intended; do not use real customer data for test orders.
+- [ ] Verify customers can place kiosk/QR orders without an account, but a valid phone number is required at checkout and is saved for customer-club membership and pickup-ready contact; do not use real customer data for test orders.
 - [ ] Verify reports for the test transaction and remove/void the test data through approved application procedures.
 - [ ] Confirm backup job, off-host copy, alerting, and logs have no new errors.
 - [ ] Confirm a recent restore drill passed and recovery time is within the business-approved RTO; see [Database Backup Restore Drill](./DATABASE-RESTORE-DRILL.md).
