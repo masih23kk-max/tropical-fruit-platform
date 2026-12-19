@@ -287,9 +287,9 @@ function assertProductionConfiguration(env = process.env) {
   let parsed;
   try { parsed = new URL(origin); }
   catch { throw new Error("Production CORS_ORIGIN contains an invalid origin"); }
-  if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== origin || parsed.username || parsed.password ||
+  if (parsed.protocol !== "https:" || parsed.origin !== origin || parsed.username || parsed.password ||
       parsed.pathname !== "/" || parsed.search || parsed.hash) {
-   throw new Error("Production CORS_ORIGIN values must be valid HTTP(S) origins without paths or credentials");
+   throw new Error("Production CORS_ORIGIN values must be HTTPS origins without paths or credentials");
   }
  }
  const poolMax = env.DB_POOL_MAX === undefined || env.DB_POOL_MAX === "" ? 10 : Number(env.DB_POOL_MAX);
