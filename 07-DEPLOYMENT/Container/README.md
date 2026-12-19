@@ -19,6 +19,8 @@ chmod 600 .env
 
 Edit `.env` and replace every `REPLACE_...` value. Generate two distinct URL-safe hexadecimal passwords (run `openssl rand -hex 32` twice): one for the PostgreSQL bootstrap superuser (`POSTGRES_PASSWORD`) and one for the least-privilege app/migration role (`APP_DB_PASSWORD`). The `DATABASE_URL` password must exactly match `APP_DB_PASSWORD`; the host in this URL must be `db` (the Compose service name). The initialization script creates `APP_DB_USER` and makes it owner of the application database; API and migration connections do not use the bootstrap superuser. Generate `JWT_SECRET` independently with `openssl rand -hex 32`. Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Do not commit the real `.env` file.
 
+**Security isolation:** the Compose API service receives only its declared runtime variables; the full `.env` file is not injected. In particular, the PostgreSQL bootstrap superuser password and app role password are not made available to the API container as environment variables.
+
 The PostgreSQL initialization script runs only when the named data volume is initialized for the first time. If you reuse an existing volume, provision the application role and database ownership manually before deploying this Compose configuration.
 
 Run the deployment preflight (required keys including the initial owner credentials, owner email/password format and length, placeholders, secrets length and matching, HTTPS origin, Compose syntax, and `.env` permissions):
@@ -52,7 +54,14 @@ Set a valid `BOOTSTRAP_OWNER_EMAIL` and a unique `BOOTSTRAP_OWNER_PASSWORD` of 1
 docker compose run --rm api npm run bootstrap:owner
 ```
 
-Verify owner login via the site. Immediately remove `BOOTSTRAP_OWNER_PASSWORD` from `.env` after provisioning (and rotate it if it was exposed). The bootstrap utility does not overwrite an existing owner.
+Verify owner login via the site. Then remove both `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` from `.env` and recreate the API container so the one-time credentials are cleared from its environment:
+
+```bash
+# Edit .env and delete the two BOOTSTRAP_OWNER_* lines first
+docker compose up -d --force-recreate api
+```
+
+The bootstrap utility does not overwrite an existing owner. Rotate the bootstrap password immediately if it was exposed.
 
 ## HTTPS reverse proxy
 
@@ -82,7 +91,7 @@ For backups, use the PostgreSQL backup and restore runbook at `07-DEPLOYMENT/05-
 
 - [ ] Real production secrets are configured in a protected `.env` file with restrictive permissions.
 - [ ] API and migration connection strings use the non-superuser application role.
-- [ ] Owner bootstrap was completed once and the bootstrap password removed.
+- [ ] Owner bootstrap was completed once and the bootstrap email/password removed from `.env` and the API container environment.
 - [ ] Domain DNS and HTTPS certificate are configured and auto-renewal is verified.
 - [ ] Host reverse proxy forwards the domain to loopback port 8080.
 - [ ] `https://DOMAIN/health` returns success from outside the host.
