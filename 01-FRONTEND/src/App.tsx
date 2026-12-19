@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 
 type User = { id: string; email: string; role: "owner_admin" | "store_admin"; storeId?: string };
 type Store = { id: string; name: string; slug: string; active: boolean; createdAt?: string };
@@ -12,6 +13,18 @@ type SalesReport = {orderCount:number;activeOrderCount:number;cancelledOrderCoun
 type Order = { id:string; code:string; storeId:string; customer:{name:string;phone:string}; items:{fruitId:string;name:string;grams:number;price:number}[]; container:Container; decorationIds:string[]; note:string; quantity:number; total:number; status:"pending"|"preparing"|"ready"|"completed"|"cancelled"; createdAt:string };
 const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/$/, "");
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+
+function QrImage({ value, label }: { value: string; label: string }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(value, { width: 160, margin: 1, errorCorrectionLevel: "M" })
+      .then(dataUrl => { if (active) setSrc(dataUrl); })
+      .catch(() => { if (active) setSrc(""); });
+    return () => { active = false; };
+  }, [value]);
+  return src ? <img src={src} alt={"QR " + label} width={160} height={160} style={{ maxWidth: "100%", background: "white", padding: 6, borderRadius: 8 }} /> : <div role="img" aria-label={"در حال تولید QR " + label} style={{ width: 160, height: 160, maxWidth: "100%", display: "grid", placeItems: "center", background: "white", color: "#183a2e", borderRadius: 8, fontSize: 11 }}>در حال تولید QR…</div>;
+}
 
 async function call<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, {
@@ -285,7 +298,7 @@ setDraftActive(Object.fromEntries([...data.fruits.map(x=>["fruits."+x.id,x.activ
         {!stores.length?<div className="panel muted">هنوز فروشگاهی ثبت نشده است.</div>:<div className="grid">{stores.map(store=><article className="panel" key={store.id}>
           <div className="row" style={{justifyContent:"space-between"}}><div className="storeTitle">{store.name}</div><span className={"pill"+(!store.active?" off":"")}>{store.active?"فعال":"غیرفعال"}</span></div>
           <div className="storeMeta">{store.slug} · {store.id}</div>
-          <div className="panel" style={{margin:"12px 0",padding:14,background:"#0d1530"}}><div style={{fontWeight:800,fontSize:12,marginBottom:10}}>لینک سفارش مشتری و کیوسک · QR</div><div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>{([{label:"سفارش با QR",path:"/order/"+store.slug},{label:"کیوسک فروشگاه",path:"/kiosk/"+store.slug}]).map(entry=><div key={entry.path} style={{textAlign:"center",padding:10,border:"1px solid #344477",borderRadius:12}}><img src={"https://api.qrserver.com/v1/create-qr-code/?size=160x160&data="+encodeURIComponent(window.location.origin+entry.path)} alt={"QR "+entry.label} width={160} height={160} style={{maxWidth:"100%",background:"white",padding:6,borderRadius:8}}/><div style={{fontSize:11,fontWeight:700,margin:"8px 0"}}>{entry.label}</div><a className="btn small" href={entry.path} target="_blank" rel="noopener noreferrer">بازکردن صفحه</a><div className="storeMeta" style={{fontSize:10,marginTop:8}}>{window.location.origin+entry.path}</div></div>)}</div><p className="muted" style={{marginBottom:0}}>برای اسکن با موبایل، این پنل را با آدرس قابل دسترس در شبکه یا دامنه‌ی سایت باز کنید؛ QR بر اساس همان آدرس ساخته می‌شود.</p></div>
+          <div className="panel" style={{margin:"12px 0",padding:14,background:"#0d1530"}}><div style={{fontWeight:800,fontSize:12,marginBottom:10}}>لینک سفارش مشتری و کیوسک · QR</div><div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>{([{label:"سفارش با QR",path:"/order/"+store.slug},{label:"کیوسک فروشگاه",path:"/kiosk/"+store.slug}]).map(entry=><div key={entry.path} style={{textAlign:"center",padding:10,border:"1px solid #344477",borderRadius:12}}><QrImage value={window.location.origin + entry.path} label={entry.label} /><div style={{fontSize:11,fontWeight:700,margin:"8px 0"}}>{entry.label}</div><a className="btn small" href={entry.path} target="_blank" rel="noopener noreferrer">بازکردن صفحه</a><div className="storeMeta" style={{fontSize:10,marginTop:8}}>{window.location.origin+entry.path}</div></div>)}</div><p className="muted" style={{marginBottom:0}}>برای اسکن با موبایل، این پنل را با آدرس قابل دسترس در شبکه یا دامنه‌ی سایت باز کنید؛ QR بر اساس همان آدرس ساخته می‌شود.</p></div>
           <div className="row"><button className="btn small" onClick={()=>loadAdmins(store.id)}>مشاهده مدیران</button></div>
           {admins[store.id]&&<div style={{marginTop:12}}><div className="muted" style={{marginBottom:8}}>مدیران فروشگاه · {fmt(admins[store.id].length)}</div>
             {admins[store.id].map(admin=><div className="admin" key={admin.id}><span className="adminEmail">{admin.email} <span className={"pill"+(!admin.active?" off":"")}>{admin.active?"فعال":"غیرفعال"}</span></span><button className={"btn small"+(!admin.active?" primary":" danger")} disabled={busy} onClick={()=>toggleAdmin(admin)}>{admin.active?"غیرفعال‌سازی":"فعال‌سازی"}</button></div>)}
