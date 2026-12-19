@@ -45,7 +45,8 @@ services:
       context: .
       dockerfile: 02-BACKEND/Dockerfile
     restart: unless-stopped
-    env_file: .env
+    # Deliberately do not inject the full .env here: it contains the DB bootstrap
+    # superuser password. Only provide the API's own runtime/bootstrap variables.
     environment:
       NODE_ENV: production
       PORT: 4000
@@ -54,6 +55,8 @@ services:
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in .env}
+      BOOTSTRAP_OWNER_EMAIL: ${BOOTSTRAP_OWNER_EMAIL:-}
+      BOOTSTRAP_OWNER_PASSWORD: ${BOOTSTRAP_OWNER_PASSWORD:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
