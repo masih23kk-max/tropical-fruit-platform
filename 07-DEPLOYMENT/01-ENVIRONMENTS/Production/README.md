@@ -124,6 +124,8 @@ The repository does not have access to provider credentials, DNS control, or pro
 - [ ] Orders containing deactivated catalog items are rejected by the API.
 - [ ] Order totals match server-calculated IRR prices.
 - [ ] Store manager sees only orders and customer club summaries belonging to their store.
+- [ ] Scan the store's customer-order QR code from a phone on the public domain/LAN address; verify the customer can submit an anonymous order using phone only and the order appears in that store's manager panel.
+- [ ] Open the kiosk QR route on the store device; verify it displays the kiosk mode label and submits orders to the same store-scoped queue.
 - [ ] Order status changes follow the permitted workflow.
 - [ ] Database persistence survives an API restart.
 - [ ] CORS rejects untrusted origins; secrets are absent from client assets and repository.
