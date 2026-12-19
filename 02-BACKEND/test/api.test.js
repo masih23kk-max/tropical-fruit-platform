@@ -653,7 +653,7 @@ test("public customer ordering requires only phone and registers customer in sto
     method: "POST",
     body: {
       storeSlug: "phone-club",
-      customer: { phone: "09121112222" },
+      customer: { phone: "۰۹۱۲ (۱۱۱) ۲۲۲۲" },
       items: [{ fruitId: "banana", grams: 500 }],
       containerId: "classic",
     },
