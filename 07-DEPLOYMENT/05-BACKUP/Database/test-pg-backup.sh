@@ -92,3 +92,21 @@ grep -Fq "Another backup is already running" <<<"$second_output" || { echo "Conc
 touch "$RELEASE"
 wait "$first_backup_pid"
 echo "PASS: concurrent backup is rejected by the exclusive lock."
+
+# Reject invalid retention values and missing database configuration before creating artifacts.
+for invalid_retention in 0 -1 1.5 abc; do
+  set +e
+  invalid_output="$(PATH="$MOCK_BIN:$PATH" DATABASE_URL="postgresql://test.invalid/mock" \\
+    bash "$SCRIPT_DIR/pg-backup.sh" "$WORK/invalid-retention" "$invalid_retention" 2>&1)"
+  invalid_status=$?
+  set -e
+  [[ "$invalid_status" -eq 2 ]] || { echo "Expected invalid retention '$invalid_retention' to exit 2, got $invalid_status." >&2; echo "$invalid_output" >&2; exit 1; }
+  grep -Fq "retention_days must be a positive integer" <<<"$invalid_output" || { echo "Invalid retention error message missing." >&2; exit 1; }
+done
+set +e
+missing_db_output="$(env -u DATABASE_URL PATH="$MOCK_BIN:$PATH" bash "$SCRIPT_DIR/pg-backup.sh" "$WORK/missing-db" 14 2>&1)"
+missing_db_status=$?
+set -e
+[[ "$missing_db_status" -eq 2 ]] || { echo "Expected missing DATABASE_URL to exit 2, got $missing_db_status." >&2; echo "$missing_db_output" >&2; exit 1; }
+grep -Fq "DATABASE_URL must be set" <<<"$missing_db_output" || { echo "Missing DATABASE_URL error message missing." >&2; exit 1; }
+echo "PASS: invalid retention and missing database configuration are rejected." 
