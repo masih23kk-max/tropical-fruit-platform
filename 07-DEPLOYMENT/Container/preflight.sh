@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Deployment-side sanity checks before the first Compose launch.
+# Run from repository root on Linux after creating .env.
+fail() { printf 'DEPLOYMENT PREFLIGHT FAILED: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
+
+[[ -f .env ]] || fail "Missing .env; copy .env.production.example and configure real values"
+command -v docker >/dev/null 2>&1 || fail "Docker Engine CLI is not installed"
+docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 plugin is required"
+
+# Restrict secrets file access to owner only (root/service account).
+mode="$(stat -c '%a' .env 2>/dev/null)" || fail "GNU/Linux stat is required"
+(( 10#$mode <= 600 )) || fail ".env permissions are too open (current mode $mode); run chmod 600 .env"
+
+# Ensure the template placeholders were not accidentally left in place.
+grep -Eq 'REPLACE_WITH|your-domain\.example' .env && fail "Template placeholders remain in .env"
+
+required=(POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DATABASE_URL JWT_SECRET CORS_ORIGIN)
+for key in "${required[@]}"; do
+  grep -Eq "^\${key}=[^[:space:]]+.*$" .env || fail "$key is missing or empty in .env"
+done
+
+# Compose itself resolves interpolation and validates service configuration.
+docker compose config --quiet || fail "docker compose config did not validate"
+pass "Compose configuration and required deployment variables are valid"
+pass "Secrets file permissions are restricted"
+printf 'Next: docker compose build && docker compose up -d\n'
