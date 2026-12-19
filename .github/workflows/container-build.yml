@@ -38,3 +38,16 @@ jobs:
 
       - name: Build frontend image
         run: docker build --file 01-FRONTEND/Dockerfile --tag tropical-modern-web:ci .
+
+      - name: Package clean source archive
+        run: |
+          git archive --format=zip --prefix=tropical-fruit-platform/ HEAD -o tropical-fruit-platform.zip
+          unzip -t tropical-fruit-platform.zip
+
+      - name: Upload source archive for handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: tropical-fruit-platform-${{ github.sha }}
+          path: tropical-fruit-platform.zip
+          if-no-files-found: error
+          retention-days: 30
