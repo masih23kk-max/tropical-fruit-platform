@@ -17,7 +17,7 @@ mode="$(stat -c '%a' .env 2>/dev/null)" || fail "GNU/Linux stat is required"
 # Ensure the template placeholders were not accidentally left in place.
 grep -Eq 'REPLACE_WITH|your-domain\.example' .env && fail "Template placeholders remain in .env"
 
-required=(POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DATABASE_URL JWT_SECRET CORS_ORIGIN)
+required=(POSTGRES_DB POSTGRES_ADMIN_USER POSTGRES_PASSWORD APP_DB_USER APP_DB_PASSWORD DATABASE_URL JWT_SECRET CORS_ORIGIN)
 for key in "${required[@]}"; do
   grep -Eq "^${key}=[^[:space:]]+.*$" .env || fail "$key is missing or empty in .env"
 done
@@ -25,13 +25,15 @@ done
 get_env_value() {
   awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' .env
 }
-db_password="$(get_env_value POSTGRES_PASSWORD)"
+admin_password="$(get_env_value POSTGRES_PASSWORD)"
+app_password="$(get_env_value APP_DB_PASSWORD)"
 db_url="$(get_env_value DATABASE_URL)"
 jwt_secret="$(get_env_value JWT_SECRET)"
 cors_origin="$(get_env_value CORS_ORIGIN)"
-(( ${#db_password} >= 24 )) || fail "POSTGRES_PASSWORD must be at least 24 characters"
+(( ${#admin_password} >= 24 )) || fail "POSTGRES_PASSWORD must be at least 24 characters"
+(( ${#app_password} >= 24 )) || fail "APP_DB_PASSWORD must be at least 24 characters"
 (( ${#jwt_secret} >= 32 )) || fail "JWT_SECRET must be at least 32 characters"
-[[ "$db_url" == *"$db_password"* ]] || fail "DATABASE_URL password must match POSTGRES_PASSWORD (use URL-safe random characters)"
+[[ "$db_url" == *"$app_password"* ]] || fail "DATABASE_URL password must match APP_DB_PASSWORD (use URL-safe random characters)"
 [[ "$cors_origin" == https://* ]] || fail "Production CORS_ORIGIN must use HTTPS"
 
 # Compose itself resolves interpolation and validates service configuration.
