@@ -19,7 +19,7 @@ chmod 600 .env
 
 Edit `.env` and replace every `REPLACE_...` value. Generate two distinct URL-safe hexadecimal passwords (run `openssl rand -hex 32` twice): one for the PostgreSQL bootstrap superuser (`POSTGRES_PASSWORD`) and one for the least-privilege app/migration role (`APP_DB_PASSWORD`). The `DATABASE_URL` password must exactly match `APP_DB_PASSWORD`; the host in this URL must be `db` (the Compose service name). The initialization script creates `APP_DB_USER` and makes it owner of the application database; API and migration connections do not use the bootstrap superuser. Generate `JWT_SECRET` independently with `openssl rand -hex 32`. Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Do not commit the real `.env` file.
 
-**Security isolation:** the Compose API service receives only its declared runtime variables; the full `.env` file is not injected. In particular, the PostgreSQL bootstrap superuser password and app role password are not made available to the API container as environment variables.
+**Security isolation:** the Compose API service receives only its declared runtime variables; the full `.env` file is not injected. The PostgreSQL bootstrap superuser password is not available to the API container. The application role credential is necessarily present inside the API's `DATABASE_URL` connection string, but is not separately exposed as `APP_DB_PASSWORD`.
 
 The PostgreSQL initialization script runs only when the named data volume is initialized for the first time. If you reuse an existing volume, provision the application role and database ownership manually before deploying this Compose configuration.
 
