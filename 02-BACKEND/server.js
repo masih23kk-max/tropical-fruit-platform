@@ -74,6 +74,15 @@ app.get("/health/ready",async (_req,res)=>{
  }
 });
 app.get("/api/v1/catalog",(req,res)=>res.json(defaultCatalog));
+app.get("/api/v1/public/stores/:slug/catalog", async (req,res)=>{
+ const slug=req.params.slug;
+ if(!/^[a-z0-9-]{2,30}$/.test(slug))return error(res,400,"شناسه فروشگاه معتبر نیست");
+ const store=database.isEnabled() ? await database.findStoreBySlug(slug) : [...stores.values()].find(s=>s.slug===slug&&s.active);
+ if(!store)return error(res,404,"فروشگاه فعال یافت نشد");
+ res.json({store:{id:store.id,name:store.name,slug:store.slug},catalog:await catalogForStore(store.id)});
+});
+const publicOrderLimiter=rateLimit({windowMs:60_000,limit:12,standardHeaders:true,legacyHeaders:false,message:{error:"تعداد سفارش‌های ارسالی بیش از حد است؛ یک دقیقه بعد دوباره تلاش کنید"}});
+
 app.get("/api/v1/stores/:storeId/catalog", authenticate, async (req,res)=>{
  const storeId=req.params.storeId;
  if(!canAccessStoreCatalog(req,storeId))return error(res,403,"دسترسی به کاتالوگ این فروشگاه مجاز نیست");
@@ -227,6 +236,37 @@ app.post("/api/v1/orders", authenticate, async (req,res)=>{
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
  if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==storeId))return error(res,403,"دسترسی ثبت سفارش در این فروشگاه مجاز نیست");
+ if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
+ const customerName=customer.name.trim(), customerPhone=customer.phone.trim();
+ if(customerName.length<2||customerName.length>120)return error(res,400,"نام مشتری باید بین ۲ تا ۱۲۰ کاراکتر باشد");
+ if(customerPhone.length<7||customerPhone.length>30||!/^[0-9۰-۹٠-٩+()\-\s]+$/.test(customerPhone))return error(res,400,"شماره تماس مشتری معتبر نیست");
+ if(!Array.isArray(decorationIds)||decorationIds.length>10||new Set(decorationIds).size!==decorationIds.length)return error(res,400,"فهرست تزئینات معتبر نیست یا شامل گزینه تکراری است");
+ if(typeof note!=="string"||note.length>500)return error(res,400,"یادداشت سفارش حداکثر ۵۰۰ کاراکتر است");
+ if(!Array.isArray(items)||items.length<1||items.length>20)return error(res,400,"حداقل یک و حداکثر ۲۰ آیتم میوه انتخاب کنید");
+ if(!Number.isInteger(quantity)||quantity<1||quantity>10)return error(res,400,"تعداد سفارش باید بین ۱ تا ۱۰ باشد");
+ const storeCatalog=await catalogForStore(storeId);
+ const container=storeCatalog.containers.find(c=>c.id===containerId && c.active!==false);if(!container)return error(res,400,"ظرف انتخابی معتبر نیست یا غیرفعال است");
+ let subtotal=container.price;
+ const normalized=[];
+ for(const item of items){
+  if(!item || typeof item!=="object" || Array.isArray(item))return error(res,400,"ساختار آیتم سفارش معتبر نیست");
+  const fruit=storeCatalog.fruits.find(f=>f.id===item.fruitId && f.active!==false);
+  if(!fruit||!Number.isInteger(item.grams)||item.grams<50||item.grams>5000)return error(res,400,"آیتم میوه یا وزن معتبر نیست");
+  const price=Math.round(fruit.price*item.grams/1000);subtotal+=price;normalized.push({fruitId:fruit.id,name:fruit.name,grams:item.grams,price});
+ }
+ for(const id of decorationIds){const d=storeCatalog.decorations.find(x=>x.id===id && x.active!==false);if(!d)return error(res,400,"تزئین انتخابی معتبر نیست یا غیرفعال است");subtotal+=d.price}
+ const order={id:randomUUID(),code:"TM-"+randomUUID().replace(/-/g,"").slice(0,12).toUpperCase(),storeId,customer:{name:customerName,phone:customerPhone},items:normalized,container,decorationIds,note,quantity,total:subtotal*quantity,status:"pending",createdAt:new Date().toISOString()};
+ if(database.isEnabled()) { await database.insertOrder(order); return res.status(201).json(order); }
+ orders.set(order.id,order);res.status(201).json(order);
+});
+app.post("/api/v1/public/orders", publicOrderLimiter, async (req,res)=>{
+ const {storeSlug,customer,items,containerId,decorationIds=[],quantity=1,note=""}=req.body||{};
+ let storeId;
+ if(typeof storeSlug!=="string"||!/^[a-z0-9-]{2,30}$/.test(storeSlug))return error(res,400,"شناسه فروشگاه معتبر الزامی است");
+ const store=database.isEnabled() ? await database.findStoreBySlug(storeSlug) : [...stores.values()].find(s=>s.slug===storeSlug&&s.active);
+ storeId=store?.id;
+ const storeExists=Boolean(store);
+ if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
  if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
  const customerName=customer.name.trim(), customerPhone=customer.phone.trim();
  if(customerName.length<2||customerName.length>120)return error(res,400,"نام مشتری باید بین ۲ تا ۱۲۰ کاراکتر باشد");
