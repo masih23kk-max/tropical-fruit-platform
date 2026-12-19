@@ -1,0 +1,76 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - tropical_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks: [tropical]
+
+  migrate:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    volumes:
+      - ./02-BACKEND/07-DATABASE:/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        for migration in 001-initial-schema.sql 002-auth-users.sql 003-auth-version.sql 004-store-catalog.sql; do
+          echo "Applying $migration"
+          psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -X --single-transaction -f "/migrations/$$migration"
+        done
+        echo "Migrations completed."
+    networks: [tropical]
+
+  api:
+    build:
+      context: .
+      dockerfile: 02-BACKEND/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose: ["4000"]
+    networks: [tropical]
+
+  web:
+    build:
+      context: .
+      dockerfile: 01-FRONTEND/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-8080}:80"
+    networks: [tropical]
+
+networks:
+  tropical:
+
+volumes:
+  tropical_postgres_data:
