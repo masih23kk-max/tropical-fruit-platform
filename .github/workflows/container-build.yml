@@ -23,10 +23,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate Compose configuration
+      - name: Prepare disposable CI environment
         run: |
           cp .env.production.example .env
-          docker compose config --quiet
+          sed -i \
+            -e 's/REPLACE_WITH_LONG_RANDOM_DATABASE_PASSWORD/ci-only-password-123456789/g' \
+            -e 's/REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARACTERS/ci-only-jwt-secret-012345678901234567890123/g' \
+            -e 's/REPLACE_WITH_UNIQUE_PASSWORD_AT_LEAST_12_CHARACTERS/ci-only-owner-password-123/g' \
+            -e 's/your-domain.example/test.invalid/g' .env
+          chmod 600 .env
+          bash -n 07-DEPLOYMENT/Container/preflight.sh
+
+      - name: Validate deployment preflight
+        run: bash 07-DEPLOYMENT/Container/preflight.sh
 
       - name: Build backend image
         run: docker build --file 02-BACKEND/Dockerfile --tag tropical-modern-api:ci .
