@@ -19,7 +19,7 @@ grep -Eq 'REPLACE_WITH|your-domain\.example' .env && fail "Template placeholders
 
 required=(POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DATABASE_URL JWT_SECRET CORS_ORIGIN)
 for key in "${required[@]}"; do
-  grep -Eq "^\${key}=[^[:space:]]+.*$" .env || fail "$key is missing or empty in .env"
+  grep -Eq "^${key}=[^[:space:]]+.*$" .env || fail "$key is missing or empty in .env"
 done
 
 # Compose itself resolves interpolation and validates service configuration.
