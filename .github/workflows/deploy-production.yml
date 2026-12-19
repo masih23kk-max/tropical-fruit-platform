@@ -78,11 +78,8 @@ jobs:
           set -Eeuo pipefail
           cd /opt/tropical-modern/02-BACKEND
           npm install --omit=dev
-          # Load protected production settings only on the host. Do not print them.
-          set -a
-          . /etc/tropical-modern/api.env
-          set +a
-          bash /opt/tropical-modern/07-DEPLOYMENT/Build/apply-migrations.sh
+          # The environment file is root-protected; run migration with root access.
+          sudo -n bash -c 'set -a; . /etc/tropical-modern/api.env; set +a; bash /opt/tropical-modern/07-DEPLOYMENT/Build/apply-migrations.sh'
           sudo -n systemctl restart tropical-modern-api
           sudo -n systemctl is-active --quiet tropical-modern-api
           curl --fail --silent --show-error http://127.0.0.1:4000/health >/dev/null
