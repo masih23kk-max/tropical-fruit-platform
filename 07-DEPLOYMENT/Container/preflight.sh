@@ -26,15 +26,18 @@ get_env_value() {
   awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' .env
 }
 admin_password="$(get_env_value POSTGRES_PASSWORD)"
+app_user="$(get_env_value APP_DB_USER)"
 app_password="$(get_env_value APP_DB_PASSWORD)"
+postgres_db="$(get_env_value POSTGRES_DB)"
 db_url="$(get_env_value DATABASE_URL)"
 jwt_secret="$(get_env_value JWT_SECRET)"
 cors_origin="$(get_env_value CORS_ORIGIN)"
 (( ${#admin_password} >= 24 )) || fail "POSTGRES_PASSWORD must be at least 24 characters"
 (( ${#app_password} >= 24 )) || fail "APP_DB_PASSWORD must be at least 24 characters"
 (( ${#jwt_secret} >= 32 )) || fail "JWT_SECRET must be at least 32 characters"
-[[ "$db_url" == *"$app_password"* ]] || fail "DATABASE_URL password must match APP_DB_PASSWORD (use URL-safe random characters)"
-[[ "$cors_origin" == https://* ]] || fail "Production CORS_ORIGIN must use HTTPS"
+expected_db_url="postgresql://${app_user}:${app_password}@db:5432/${postgres_db}"
+[[ "$db_url" == "$expected_db_url" ]] || fail "DATABASE_URL must exactly match the app role, APP_DB_PASSWORD, Compose db host, and POSTGRES_DB (use URL-safe random characters)"
+[[ "$cors_origin" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || fail "CORS_ORIGIN must be a valid HTTPS origin without a path, query, fragment, or trailing slash"
 
 # Compose itself resolves interpolation and validates service configuration.
 docker compose config --quiet || fail "docker compose config did not validate"
