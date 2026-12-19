@@ -1,13 +1,12 @@
 # Container deployment (Docker Compose)
 
-This is an optional, repeatable production deployment path for Tropical Modern. It runs PostgreSQL, the migration job, the Express API, and the static React frontend in containers. The web container proxies `/api/` and `/health` to the API, so the browser uses a same-origin API path.
+This is an optional production deployment path for Tropical Modern. It runs PostgreSQL, the migration job, the Express API, and the static React frontend in containers. The web container proxies `/api/` and `/health` to the API, so the browser uses a same-origin API path.
 
 ## Requirements
 
 - A Linux host with Docker Engine and the Docker Compose v2 plugin.
 - A domain and an HTTPS reverse proxy/certificate on the host or provider. The Compose stack intentionally binds the web port to loopback by default; do not expose plain HTTP publicly.
-- A persistent volume for PostgreSQL and a separate/off-host backup destination.
-- A unique database password and JWT secret.
+- A persistent PostgreSQL volume and a separate/off-host backup destination.
 
 ## First-time setup
 
@@ -18,11 +17,17 @@ cp .env.production.example .env
 chmod 600 .env
 ```
 
-Edit `.env` and replace every `REPLACE_...` value. Use two distinct URL-safe hexadecimal passwords (e.g. `openssl rand -hex 32>): one for the PostgreSQL bootstrap superuser (`POSTGRES_PASSWORD`) and one for the least-privilege app/migration role (`APP_DB_PASSWORD`). The `DATABASE_URL` password must exactly match `APP_DB_PASSWORD`; the host in this URL must be `db` (the Compose service name). The initialization script creates `APP_DB_USER` and makes it owner of the application database; API and migration connections do not use the bootstrap superuser. Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Generate `JWT_SECRET` independently with a cryptographically secure random generator (at least 32 characters). Do not commit the real `.env` file.
+Edit `.env` and replace every `REPLACE_...` value. Generate two distinct URL-safe hexadecimal passwords (run `openssl rand -hex 32` twice): one for the PostgreSQL bootstrap superuser (`POSTGRES_PASSWORD`) and one for the least-privilege app/migration role (`APP_DB_PASSWORD`). The `DATABASE_URL` password must exactly match `APP_DB_PASSWORD`; the host in this URL must be `db` (the Compose service name). The initialization script creates `APP_DB_USER` and makes it owner of the application database; API and migration connections do not use the bootstrap superuser. Generate `JWT_SECRET` independently with `openssl rand -hex 32`. Set `CORS_ORIGIN` to the exact HTTPS origin, for example `https://shop.example`, with no path or trailing slash. Do not commit the real `.env` file.
 
 The PostgreSQL initialization script runs only when the named data volume is initialized for the first time. If you reuse an existing volume, provision the application role and database ownership manually before deploying this Compose configuration.
 
-Run the deployment preflight (it checks required variables, template placeholders, Docker Compose availability, and `.env` permissions):\n\n```bash\nbash 07-DEPLOYMENT/Container/preflight.sh\n```\n\nValidate configuration and build the images:
+Run the deployment preflight (required keys, placeholders, secrets length and matching, HTTPS origin, Compose syntax, and `.env` permissions):
+
+```bash
+bash 07-DEPLOYMENT/Container/preflight.sh
+```
+
+Validate configuration and build the images:
 
 ```bash
 docker compose config
@@ -37,7 +42,7 @@ docker compose ps
 docker compose logs --tail=100 db migrate api web
 ```
 
-The migration service waits for PostgreSQL health and applies the four numbered SQL files in order. The API waits until the migration job succeeds and its health check reports ready. If a migration fails, the migration job exits nonzero and the API is not started.
+The migration service waits for PostgreSQL health and applies the four numbered SQL files in order using the app role. The API waits until the migration job succeeds and its health check reports ready. If a migration fails, the migration job exits nonzero and the API is not started.
 
 ## Provision the first owner
 
@@ -76,7 +81,7 @@ For backups, use the PostgreSQL backup and restore runbook at `07-DEPLOYMENT/05-
 ## Go-live checklist
 
 - [ ] Real production secrets are configured in a protected `.env` file with restrictive permissions.
-- [ ] Database password matches the URL and the API connects successfully.
+- [ ] API and migration connection strings use the non-superuser application role.
 - [ ] Owner bootstrap was completed once and the bootstrap password removed.
 - [ ] Domain DNS and HTTPS certificate are configured and auto-renewal is verified.
 - [ ] Host reverse proxy forwards the domain to loopback port 8080.
