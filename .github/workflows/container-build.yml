@@ -26,13 +26,7 @@ jobs:
       - name: Prepare disposable CI environment
         run: |
           cp .env.production.example .env
-          sed -i \\
-            -e 's/REPLACE_WITH_RANDOM_POSTGRES_ADMIN_PASSWORD/ci-only-admin-password-123456789/g' \\
-            -e 's/REPLACE_WITH_RANDOM_APP_DATABASE_PASSWORD/ci-only-app-password-123456789/g' \\
-            -e 's/REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARACTERS/ci-only-jwt-secret-012345678901234567890123/g' \\
-            -e 's/REPLACE_WITH_UNIQUE_PASSWORD_AT_LEAST_12_CHARACTERS/ci-only-owner-password-123/g' \\
-            -e 's/owner@your-domain.example/owner@test.invalid/g' \\
-            -e 's/your-domain.example/test.invalid/g' .env
+          sed -i -e 's/REPLACE_WITH_RANDOM_POSTGRES_ADMIN_PASSWORD/ci-only-admin-password-123456789/g' -e 's/REPLACE_WITH_RANDOM_APP_DATABASE_PASSWORD/ci-only-app-password-123456789/g' -e 's/REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARACTERS/ci-only-jwt-secret-012345678901234567890123/g' -e 's/REPLACE_WITH_UNIQUE_PASSWORD_AT_LEAST_12_CHARACTERS/ci-only-owner-password-123/g' -e 's/owner@your-domain.example/owner@test.invalid/g' -e 's/your-domain.example/test.invalid/g' .env
           chmod 600 .env
           bash -n 07-DEPLOYMENT/Container/preflight.sh
 
