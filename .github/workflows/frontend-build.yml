@@ -1,0 +1,29 @@
+name: Frontend build
+
+on:
+  push:
+    paths:
+      - "01-FRONTEND/**"
+      - ".github/workflows/frontend-build.yml"
+  pull_request:
+    paths:
+      - "01-FRONTEND/**"
+      - ".github/workflows/frontend-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 01-FRONTEND
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check and build
+        run: npm run build

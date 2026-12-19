@@ -1,147 +1,55 @@
-import React from "react";
+import React, { useMemo, useState } from "react";\nimport type { OwnerAdminNavItem } from "../Navigation/OwnerAdminSidebar";
 
-/**
- * Tropical Modern — Owner Admin dashboard overview.
- * This view is intentionally self-contained and uses typed local demo data.
- * Replace the demo data with authenticated API responses when the API layer is ready.
- */
-type Metric = {
-  label: string;
-  value: string;
-  change: string;
-  positive: boolean;
-  icon: string;
-};
-
-const metrics: Metric[] = [
-  { label: "فروش امروز", value: "۲۴,۸۵۰,۰۰۰", change: "۱۲.۸٪ نسبت به دیروز", positive: true, icon: "↗" },
-  { label: "سفارش‌های امروز", value: "۱۸۶", change: "۸.۲٪ نسبت به دیروز", positive: true, icon: "▣" },
-  { label: "فروشگاه‌های فعال", value: "۴۸", change: "۳ فروشگاه جدید", positive: true, icon: "⌂" },
-  { label: "اشتراک‌های فعال", value: "۴۲", change: "۲ مورد نیازمند تمدید", positive: false, icon: "◇" },
+type Order = { id: string; store: string; customer: string; amount: number; status: string; time: string };
+const seedOrders: Order[] = [
+ {id:"#TM-1048",store:"Tropical Fruit",customer:"نگار محمدی",amount:1290000,status:"تکمیل شده",time:"۱۵:۴۰"},
+ {id:"#TM-1047",store:"Fruit Paradise",customer:"آرمان رضایی",amount:990000,status:"در حال آماده‌سازی",time:"۱۵:۳۵"},
+ {id:"#TM-1046",store:"Fresh Fruits",customer:"سارا کریمی",amount:1590000,status:"تکمیل شده",time:"۱۵:۳۰"},
+ {id:"#TM-1045",store:"Tropical Land",customer:"علی احمدی",amount:3120000,status:"در انتظار تأیید",time:"۱۵:۲۵"},
 ];
-
-const recentOrders = [
-  { id: "#TM-1048", store: "میوه‌آرایی بهار", customer: "نگار محمدی", amount: "۱,۸۵۰,۰۰۰", status: "در حال آماده‌سازی", tone: "orange" },
-  { id: "#TM-1047", store: "تروپیکال‌شاپ", customer: "آرمان رضایی", amount: "۲,۴۲۰,۰۰۰", status: "تحویل‌شده", tone: "green" },
-  { id: "#TM-1046", store: "باغ میوه", customer: "سارا کریمی", amount: "۹۸۰,۰۰۰", status: "در انتظار تأیید", tone: "blue" },
-  { id: "#TM-1045", store: "میوه‌آرایی بهار", customer: "علی احمدی", amount: "۳,۱۲۰,۰۰۰", status: "تحویل‌شده", tone: "green" },
-];
-
-const chartValues = [36, 52, 43, 68, 57, 78, 64, 88, 72, 94, 82, 100];
-
-const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", background: "#11101b", color: "#f4f1ff", fontFamily: "Tahoma, Arial, sans-serif", direction: "rtl", padding: "24px", boxSizing: "border-box" },
-  shell: { maxWidth: "1440px", margin: "0 auto" },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 28 },
-  brand: { display: "flex", alignItems: "center", gap: 12 },
-  logo: { width: 48, height: 48, borderRadius: 16, display: "grid", placeItems: "center", background: "linear-gradient(135deg,#a99aff,#7de0c0)", color: "#171426", fontSize: 24, fontWeight: 800 },
-  title: { margin: 0, fontSize: 23, fontWeight: 800 },
-  subtitle: { margin: "6px 0 0", color: "#aaa5c5", fontSize: 12 },
-  actions: { display: "flex", gap: 10, alignItems: "center" },
-  button: { border: "1px solid #343047", background: "#1c1a2a", color: "#e9e5ff", borderRadius: 12, padding: "11px 15px", fontSize: 12, cursor: "pointer" },
-  primary: { border: 0, background: "linear-gradient(135deg,#a99aff,#8b7cf6)", color: "#171426", fontWeight: 800, borderRadius: 12, padding: "12px 16px", fontSize: 12, cursor: "pointer" },
-  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 16, marginBottom: 18 },
-  card: { background: "linear-gradient(145deg,rgba(34,31,51,.96),rgba(25,23,38,.96))", border: "1px solid #302c45", borderRadius: 20, padding: 20, boxShadow: "0 12px 32px rgba(0,0,0,.12)" },
-  metricTop: { display: "flex", justifyContent: "space-between", alignItems: "center", color: "#aaa5c5", fontSize: 12 },
-  metricIcon: { width: 36, height: 36, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(169,154,255,.13)", color: "#a99aff", fontSize: 18 },
-  metricValue: { fontSize: 26, fontWeight: 800, margin: "18px 0 10px", letterSpacing: "-.5px" },
-  trend: { fontSize: 11 },
-  columns: { display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(280px,1fr)", gap: 16, marginBottom: 18 },
-  sectionTitle: { display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0 0 18px", fontSize: 15, fontWeight: 800 },
-  muted: { color: "#aaa5c5", fontSize: 11 },
-  chart: { height: 220, display: "flex", alignItems: "end", gap: 10, padding: "10px 4px 0", borderBottom: "1px solid #39344e" },
-  bar: { flex: 1, minWidth: 6, borderRadius: "8px 8px 0 0", background: "linear-gradient(180deg,#a99aff,#6e5de2)", opacity: .9 },
-  chartLabels: { display: "flex", justifyContent: "space-between", color: "#77718f", fontSize: 10, marginTop: 10 },
-  statusRow: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 0", borderBottom: "1px solid #302c45", fontSize: 12 },
-  statusName: { display: "flex", alignItems: "center", gap: 9 },
-  dot: { width: 8, height: 8, borderRadius: "50%", display: "inline-block" },
-  tableWrap: { overflowX: "auto" },
-  table: { width: "100%", borderCollapse: "collapse", minWidth: 650, fontSize: 12 },
-  th: { textAlign: "right", color: "#928cae", fontWeight: 500, padding: "12px 10px", borderBottom: "1px solid #39344e" },
-  td: { padding: "14px 10px", borderBottom: "1px solid #302c45", color: "#e4e0f6" },
-  pill: { display: "inline-block", borderRadius: 9, padding: "6px 9px", fontSize: 10, whiteSpace: "nowrap" },
+const money=(n:number)=>n.toLocaleString("fa-IR");
+const styles:Record<string,React.CSSProperties>={
+ page:{minHeight:"100vh",background:"radial-gradient(ellipse at 75% -10%,#2d397a 0,transparent 45%),#0b1230",color:"#f5f4ff",fontFamily:"Vazirmatn,Tahoma,Arial,sans-serif",direction:"rtl",padding:22,boxSizing:"border-box"},
+ shell:{maxWidth:1480,margin:"0 auto",display:"grid",gridTemplateColumns:"220px minmax(0,1fr)",gap:18},
+ sidebar:{background:"#101a3c",border:"1px solid #293866",borderRadius:24,padding:17,display:"flex",flexDirection:"column",gap:8,minHeight:"calc(100vh - 44px)"},
+ brand:{display:"flex",alignItems:"center",gap:10,padding:"5px 4px 20px"},
+ logo:{width:48,height:48,borderRadius:16,display:"grid",placeItems:"center",background:"linear-gradient(135deg,#36d99c,#ffbd45)",fontSize:25,boxShadow:"0 8px 25px #0004"},
+ nav:{padding:"11px 13px",borderRadius:13,color:"#aab7df",fontSize:12,display:"flex",gap:10,alignItems:"center"},
+ active:{background:"linear-gradient(100deg,#7548ee,#4a35b7)",color:"#fff",boxShadow:"0 8px 20px #5d43ce44"},
+ main:{minWidth:0},
+ header:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:17},
+ title:{margin:0,fontSize:23,fontWeight:900},
+ muted:{color:"#aab7df",fontSize:11},
+ card:{background:"linear-gradient(145deg,#1b2854,#121d42)",border:"1px solid #2e4075",borderRadius:20,padding:17,minWidth:0,boxShadow:"0 12px 30px #0002"},
+ button:{font: "inherit",border:"1px solid #344477",background:"#202f60",color:"#f5f4ff",borderRadius:12,padding:"9px 13px",fontSize:12,cursor:"pointer"},
+ primary:{font:"inherit",border:0,background:"linear-gradient(110deg,#7850ed,#4b35b9)",color:"#fff",borderRadius:12,padding:"10px 15px",fontSize:12,fontWeight:800,cursor:"pointer"},
 };
-
-export default function OwnerAdminDashboard(): React.ReactElement {
-  return (
-    <main style={styles.page}>
-      <div style={styles.shell}>
-        <header style={styles.header}>
-          <div style={styles.brand}>
-            <div style={styles.logo} aria-hidden="true">T</div>
-            <div>
-              <h1 style={styles.title}>داشبورد مدیریت مرکزی</h1>
-              <p style={styles.subtitle}>Tropical Modern · نمای کلی پلتفرم</p>
-            </div>
-          </div>
-          <div style={styles.actions}>
-            <button type="button" style={styles.button} aria-label="اعلان‌ها">♧ اعلان‌ها</button>
-            <button type="button" style={styles.primary}>＋ افزودن فروشگاه</button>
-          </div>
-        </header>
-
-        <section style={styles.grid} aria-label="شاخص‌های اصلی">
-          {metrics.map((metric) => (
-            <article key={metric.label} style={styles.card}>
-              <div style={styles.metricTop}>
-                <span>{metric.label}</span>
-                <span style={styles.metricIcon} aria-hidden="true">{metric.icon}</span>
-              </div>
-              <div style={styles.metricValue}>{metric.value}</div>
-              <span style={{ ...styles.trend, color: metric.positive ? "#7de0c0" : "#ffb17d" }}>{metric.change}</span>
-            </article>
-          ))}
-        </section>
-
-        <section style={styles.columns}>
-          <article style={styles.card}>
-            <h2 style={styles.sectionTitle}><span>روند فروش پلتفرم</span><span style={styles.muted}>۱۲ ماه اخیر · داده نمونه</span></h2>
-            <div style={styles.chart} role="img" aria-label="نمودار میله‌ای روند فروش در ۱۲ ماه اخیر">
-              {chartValues.map((value, index) => (
-                <div key={index} style={{ ...styles.bar, height: `${value}%` }} title={`ماه ${index + 1}: ${value}`} />
-              ))}
-            </div>
-            <div style={styles.chartLabels}><span>فروردین</span><span>تیر</span><span>مهر</span><span>دی</span><span>اسفند</span></div>
-          </article>
-
-          <article style={styles.card}>
-            <h2 style={styles.sectionTitle}><span>وضعیت سامانه</span><span style={{ ...styles.pill, background: "rgba(125,224,192,.12)", color: "#7de0c0" }}>● همه‌چیز عادی</span></h2>
-            {[
-              ["API و سرویس‌ها", "#7de0c0", "فعال"],
-              ["پایگاه داده", "#7de0c0", "متصل"],
-              ["وب‌اپ مشتری", "#82c9ff", "در دسترس"],
-              ["کیوسک‌ها", "#ffb17d", "۱۲ دستگاه آنلاین"],
-              ["پرداخت‌ها", "#7de0c0", "فعال"],
-            ].map(([label, color, value]) => (
-              <div key={label} style={styles.statusRow}>
-                <span style={styles.statusName}><span style={{ ...styles.dot, background: color }} />{label}</span>
-                <span style={{ color, fontSize: 11 }}>{value}</span>
-              </div>
-            ))}
-          </article>
-        </section>
-
-        <section style={styles.card}>
-          <h2 style={styles.sectionTitle}><span>آخرین سفارش‌های پلتفرم</span><button type="button" style={styles.button}>مشاهده همه سفارش‌ها ←</button></h2>
-          <div style={styles.tableWrap}>
-            <table style={styles.table}>
-              <thead><tr>
-                {["شناسه سفارش", "فروشگاه", "مشتری", "مبلغ (تومان)", "وضعیت"].map((heading) => <th key={heading} style={styles.th}>{heading}</th>)}
-              </tr></thead>
-              <tbody>
-                {recentOrders.map((order) => {
-                  const tone = order.tone === "green" ? { background: "rgba(125,224,192,.12)", color: "#7de0c0" } : order.tone === "orange" ? { background: "rgba(255,177,125,.12)", color: "#ffb17d" } : { background: "rgba(130,201,255,.12)", color: "#82c9ff" };
-                  return <tr key={order.id}>
-                    <td style={styles.td}>{order.id}</td><td style={styles.td}>{order.store}</td><td style={styles.td}>{order.customer}</td><td style={styles.td}>{order.amount}</td>
-                    <td style={styles.td}><span style={{ ...styles.pill, ...tone }}>{order.status}</span></td>
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p style={{ ...styles.muted, margin: "14px 0 0" }}>این صفحه در حال حاضر با داده‌های نمایشی رندر می‌شود؛ اتصال به API و اطلاعات واقعی در مرحله پیاده‌سازی سرویس‌ها انجام خواهد شد.</p>
-        </section>
-      </div>
-    </main>
-  );
+export default function OwnerAdminDashboard({onNavigate}:{onNavigate?:(item:OwnerAdminNavItem)=>void}):React.ReactElement{
+ const [orders,setOrders]=useState(seedOrders);const [range,setRange]=useState("۷ روز اخیر");const [query,setQuery]=useState("");const [showCreate,setShowCreate]=useState(false);const [shopName,setShopName]=useState("");const [shops,setShops]=useState(["Tropical Fruit","Fruit Paradise","Fresh Fruits","Tropical Land"]);const [notice,setNotice]=useState("");
+ const total=orders.reduce((sum,o)=>sum+o.amount,0);const filtered=orders.filter(o=>(o.id+" "+o.store+" "+o.customer).toLowerCase().includes(query.toLowerCase()));
+ const bars=useMemo(()=>range==="۳۰ روز اخیر"?[45,62,54,76,68,85,72,92,65,82,96,75]:[52,73,61,88,67,81,58], [range]);
+ const flash=(text:string)=>{setNotice(text);window.setTimeout(()=>setNotice(""),2600)};
+ const updateStatus=(id:string,status:string)=>setOrders(current=>current.map(o=>o.id===id?{...o,status}:o));
+ return <main style={styles.page}><div style={styles.shell}>
+ <aside style={styles.sidebar}><div style={styles.brand}><div style={styles.logo}>🍍</div><div><b style={{display:"block",fontSize:15}}>Tropical Modern</b><small style={styles.muted}>Platform Owner Panel</small></div></div>
+ {([{id:"overview",icon:"▦",label:"داشبورد مرکزی"},{id:"stores",icon:"🏪",label:"فروشگاه‌ها"},{id:"subscriptions",icon:"♛",label:"اشتراک‌ها"},{id:"payments",icon:"▣",label:"درآمد و پرداخت‌ها"},{id:"customers",icon:"♙",label:"کاربران"},{id:"reports",icon:"▤",label:"گزارش‌ها"},{id:"settings",icon:"⚙",label:"تنظیمات سیستم"}] as {id:OwnerAdminNavItem;icon:string;label:string}[]).map((item)=><button type="button" key={item.id} onClick={()=>onNavigate?.(item.id)} style={{...styles.nav,...(item.id==="overview"?styles.active:{}),border:0,background:item.id==="overview"?"linear-gradient(100deg,#7548ee,#4a35b7)":"transparent",cursor:"pointer",fontFamily:"inherit",textAlign:"right",width:"100%"}}><span>{item.icon}</span>{item.label}</button>)}
+ <div style={{marginTop:"auto",borderTop:"1px solid #2e4075",paddingTop:14}}><small style={styles.muted}>فروشگاه شما</small><b style={{display:"block",margin:"5px 0"}}>Tropical Modern</b><span style={{color:"#35d99c",fontSize:11}}>● آنلاین</span></div></aside>
+ <section style={styles.main}><header style={styles.header}><div><h1 style={styles.title}>داشبورد مدیریت مرکزی</h1><p style={{...styles.muted,margin:"4px 0"}}>نمای کلی عملکرد پلتفرم و فروشگاه‌ها</p></div><div style={{display:"flex",gap:9,flexWrap:"wrap",alignItems:"center"}}><span style={{...styles.button,color:"#35d99c"}}>● سیستم آنلاین</span><button style={styles.primary} onClick={()=>setShowCreate(true)}>＋ افزودن فروشگاه</button></div></header>
+ <section style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12}}>
+ {[
+ {label:"فروش امروز",value:money(total||6890000),icon:"💰",tone:"#35d99c",trend:"↑ +۱۵٪"},
+ {label:"سفارش‌های امروز",value:money(orders.length+24),icon:"🛒",tone:"#a88aff",trend:"↑ +۱۲٪"},
+ {label:"فروشگاه‌های فعال",value:money(shops.length),icon:"🏪",tone:"#ffb84c",trend:"↑ +۳٪"},
+ {label:"امتیاز پلتفرم",value:"۴.۹",icon:"⭐",tone:"#78baff",trend:"↑ +۰.۱"},
+ ].map(m=><article key={m.label} style={styles.card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",color:"#aab7df",fontSize:12}}><span>{m.label}</span><span style={{background:m.tone+"22",color:m.tone,borderRadius:12,padding:9,fontSize:20}}>{m.icon}</span></div><strong style={{display:"block",fontSize:26,fontWeight:900,margin:"8px 0"}}>{m.value}</strong><small style={{color:m.tone}}>{m.trend} نسبت به دوره قبل</small></article>)}
+ </section>
+ <section style={{display:"grid",gridTemplateColumns:"minmax(0,1.45fr) minmax(260px,.8fr)",gap:12,marginTop:14}}>
+ <article style={styles.card}><div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:15,margin:0}}>آمار فروش و روند رشد</h2><select value={range} onChange={e=>setRange(e.target.value)} style={{...styles.button,background:"#111b40"}}><option>۷ روز اخیر</option><option>۳۰ روز اخیر</option></select></div>
+ <div style={{height:220,display:"flex",alignItems:"end",gap:10,padding:"18px 4px 0",marginTop:10,borderBottom:"1px solid #344477",background:"repeating-linear-gradient(to bottom,transparent 0 52px,#25345d 53px)"}}>{bars.map((v,i)=><div key={i} title={String(v)} style={{height:v+"%",flex:1,minWidth:7,borderRadius:"8px 8px 0 0",background:i%2?"linear-gradient(180deg,#38dfb3,#168f99)":"linear-gradient(180deg,#9b65ff,#4e54dd)"}}/>)}</div><div style={{display:"flex",justifyContent:"space-between",color:"#aab7df",fontSize:10,marginTop:8}}>{(range==="۳۰ روز اخیر"?["۱","۵","۱۰","۱۵","۲۰","۲۵","۳۰"]:["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"]).map(x=><span key={x}>{x}</span>)}</div></article>
+ <article style={styles.card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2 style={{fontSize:15,margin:0}}>وضعیت سیستم</h2><span style={{color:"#35d99c"}}>●</span></div>{[["API و سرویس‌ها","فعال"],["دیتابیس","متصل"],["فروشگاه‌ها","پاسخ‌گو"],["پرداخت آنلاین","در انتظار اتصال"],["اعلان‌ها","در انتظار اتصال"]].map((x,i)=><div key={x[0]} style={{display:"flex",justifyContent:"space-between",padding:"13px 0",borderBottom:"1px solid #2e4075",fontSize:12}}><span>{x[0]}</span><b style={{color:i<3?"#35d99c":"#ffbd45"}}>{i<3?"✓ ":"◌ "}{x[1]}</b></div>)}</article>
+ </section>
+ <article style={{...styles.card,marginTop:14}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}><h2 style={{fontSize:15,margin:0}}>آخرین سفارش‌ها</h2><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی سفارش یا مشتری…" style={{font:"inherit",fontSize:12,color:"#f5f4ff",background:"#101a3c",border:"1px solid #344477",borderRadius:11,padding:"9px 12px",minWidth:180}}/></div>
+ <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:650,fontSize:12}}><thead><tr>{["کد سفارش","فروشگاه","مشتری","مبلغ (تومان)","زمان","وضعیت"].map(h=><th key={h} style={{textAlign:"right",padding:11,color:"#aab7df",borderBottom:"1px solid #344477"}}>{h}</th>)}</tr></thead><tbody>{filtered.map(o=><tr key={o.id}>{[o.id,o.store,o.customer,money(o.amount),o.time].map(v=><td key={v} style={{padding:11,borderBottom:"1px solid #28365e"}}>{v}</td>)}<td style={{padding:11,borderBottom:"1px solid #28365e"}}><select value={o.status} onChange={e=>updateStatus(o.id,e.target.value)} style={{font:"inherit",fontSize:11,color:"#f5f4ff",background:"#17244d",border:"1px solid #344477",borderRadius:10,padding:6}}>{["در انتظار تأیید","در حال آماده‌سازی","آماده تحویل","تکمیل شده","لغو شده"].map(s=><option key={s}>{s}</option>)}</select></td></tr>)}</tbody></table>{!filtered.length&&<p style={{textAlign:"center",color:"#aab7df"}}>سفارشی یافت نشد.</p>}</div><p style={{...styles.muted,marginBottom:0}}>اطلاعات این داشبورد در این نسخه به‌صورت نمونه است؛ برای داده‌های عملیاتی باید API و دیتابیس به آن متصل شوند.</p></article>
+ </section></div>{showCreate&&<div role="dialog" aria-modal="true" style={{position:"fixed",inset:0,background:"#050a1dcc",display:"grid",placeItems:"center",padding:20,zIndex:10}}><section style={{...styles.card,width:"min(420px,100%)"}}><h2 style={{marginTop:0,fontSize:18}}>افزودن فروشگاه</h2><label style={{fontSize:12,color:"#aab7df"}}>نام فروشگاه</label><input value={shopName} onChange={e=>setShopName(e.target.value)} placeholder="نام فروشگاه جدید" style={{display:"block",width:"100%",boxSizing:"border-box",margin:"8px 0 15px",font:"inherit",color:"#fff",background:"#101a3c",border:"1px solid #344477",borderRadius:11,padding:11}}/><div style={{display:"flex",gap:9}}><button style={styles.primary} onClick={()=>{if(shopName.trim()){setShops(s=>[...s,shopName.trim()]);setShopName("");setShowCreate(false);flash("فروشگاه به فهرست نمونه افزوده شد")}}}>افزودن</button><button style={styles.button} onClick={()=>setShowCreate(false)}>انصراف</button></div></section></div>}{notice&&<div role="status" style={{position:"fixed",bottom:20,left:20,background:"#164337",border:"1px solid #35d99c",padding:"12px 17px",borderRadius:13}}>{notice}</div>}
+ <style>{ "@media(max-width:900px){.tm-unused{display:none}} @media(max-width:720px){main[style]{} }" }</style></main>;
 }

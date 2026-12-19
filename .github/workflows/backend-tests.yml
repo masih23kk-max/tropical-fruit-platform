@@ -1,0 +1,159 @@
+name: Backend API tests
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "02-BACKEND/**"
+      - "01-FRONTEND/**"
+      - "07-DEPLOYMENT/Build/**"
+      - "07-DEPLOYMENT/05-BACKUP/Database/**"
+      - "07-DEPLOYMENT/Server/**"
+      - ".github/workflows/backend-tests.yml"
+  pull_request:
+    paths:
+      - "02-BACKEND/**"
+      - "01-FRONTEND/**"
+      - "07-DEPLOYMENT/Build/**"
+      - "07-DEPLOYMENT/05-BACKUP/Database/**"
+      - "07-DEPLOYMENT/Server/**"
+      - ".github/workflows/backend-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 02-BACKEND
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Check deployment shell scripts
+        run: |
+          bash -n ../07-DEPLOYMENT/Build/production-preflight.sh
+          bash -n ../07-DEPLOYMENT/Build/apply-migrations.sh
+          bash -n ../07-DEPLOYMENT/Build/test-production-preflight.sh
+          bash ../07-DEPLOYMENT/Build/test-production-preflight.sh
+          bash -n ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
+          bash -n ../07-DEPLOYMENT/05-BACKUP/Database/test-pg-backup.sh
+          bash ../07-DEPLOYMENT/05-BACKUP/Database/test-pg-backup.sh
+          grep -F 'STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"' ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
+          grep -F 'flock -n 9' ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
+          grep -F "printf '%s  %s\\n'" ../07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh
+      - name: Run API tests
+        run: npm test
+
+  nginx-config-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Nginx
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes nginx
+      - name: Prepare temporary TLS certificate and test configuration
+        run: |
+          sudo mkdir -p /etc/letsencrypt/live/example.test /var/www/tropical-modern/dist
+          sudo openssl req -x509 -nodes -days 1 -newkey rsa:2048 \
+            -keyout /etc/letsencrypt/live/example.test/privkey.pem \
+            -out /etc/letsencrypt/live/example.test/fullchain.pem \
+            -subj "/CN=example.test"
+          sed 's/DOMAIN/example.test/g' 07-DEPLOYMENT/Server/nginx-tropical.example.conf > /tmp/tropical-site.conf
+          cat > /tmp/nginx-test.conf <<'EOF'
+          events { worker_connections 128; }
+          http { include /etc/nginx/mime.types; include /tmp/tropical-site.conf; }
+          EOF
+      - name: Validate Nginx configuration syntax and security headers
+        run: |
+          sudo nginx -t -c /tmp/nginx-test.conf
+          grep -F 'add_header Strict-Transport-Security "max-age=31536000" always;' 07-DEPLOYMENT/Server/nginx-tropical.example.conf
+      - name: Validate systemd API unit
+        run: |
+          sudo apt-get install --yes nodejs
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin tropical
+          sudo mkdir -p /etc/tropical-modern /opt/tropical-modern/02-BACKEND
+          sudo touch /etc/tropical-modern/api.env /opt/tropical-modern/02-BACKEND/server.js
+          sudo cp 07-DEPLOYMENT/Server/tropical-modern-api.service.example /etc/systemd/system/tropical-modern-api.service
+          sudo systemd-analyze verify /etc/systemd/system/tropical-modern-api.service
+      - name: Validate PostgreSQL backup systemd units
+        run: |
+          sudo mkdir -p /opt/tropical-modern/07-DEPLOYMENT/05-BACKUP/Database /var/backups/tropical/postgres
+          sudo touch /opt/tropical-modern/07-DEPLOYMENT/05-BACKUP/Database/pg-backup.sh /etc/tropical-modern/backup.env
+          sudo cp 07-DEPLOYMENT/05-BACKUP/Database/tropical-db-backup.service.example /etc/systemd/system/tropical-db-backup.service
+          sudo cp 07-DEPLOYMENT/05-BACKUP/Database/tropical-db-backup.timer.example /etc/systemd/system/tropical-db-backup.timer
+          sudo systemd-analyze verify /etc/systemd/system/tropical-db-backup.service /etc/systemd/system/tropical-db-backup.timer
+
+  migrations-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tropical_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tropical_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply migrations against clean PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: bash 07-DEPLOYMENT/Build/apply-migrations.sh
+      - name: Verify expected schema
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.stores'), to_regclass('public.orders'), to_regclass('public.users'), to_regclass('public.store_catalogs')" | grep -Fx "stores|orders|users|store_catalogs"
+      - name: Verify migrations are safely repeatable
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: bash 07-DEPLOYMENT/Build/apply-migrations.sh
+      - name: Set up Node.js for API integration checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install backend dependencies
+        run: npm --prefix 02-BACKEND install
+      - name: Generate isolated test credentials
+        run: |
+          python3 -c 'import os,secrets; f=open(os.environ["GITHUB_ENV"],"a"); f.write("BOOTSTRAP_OWNER_EMAIL=smoke-owner@example.com"+chr(10)+"BOOTSTRAP_OWNER_PASSWORD="+secrets.token_hex(24)+chr(10)+"JWT_SECRET="+secrets.token_hex(32)+chr(10)); f.close()'
+      - name: Bootstrap isolated owner
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: npm --prefix 02-BACKEND run bootstrap:owner
+      - name: Exercise PostgreSQL-backed API
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tropical_test
+        run: node 02-BACKEND/integration/db-smoke.js
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install frontend dependencies
+        run: npm install --prefix 01-FRONTEND
+      - name: Type-check and build frontend
+        run: npm run build --prefix 01-FRONTEND

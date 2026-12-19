@@ -4,8 +4,10 @@
   "private": true,
   "description": "Tropical Modern multi-store fruit arrangement platform",
   "scripts": {
-    "dev": "echo 'Frontend and backend setup pending'",
-    "build": "echo 'Build setup pending'",
-    "test": "echo 'Test setup pending'"
+    "dev": "npm run dev:frontend",
+    "dev:frontend": "npm --prefix 01-FRONTEND run dev",
+    "dev:backend": "node 02-BACKEND/server.js",
+    "build": "npm --prefix 01-FRONTEND run build",
+    "test": "npm --prefix 02-BACKEND test"
   }
 }
