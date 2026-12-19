@@ -661,11 +661,22 @@ test("public customer ordering requires only phone and registers customer in sto
   assert.equal(created.response.status, 201);
   assert.equal(created.data.customer.phone, "09121112222");
   assert.equal(created.data.customer.name, "عضو باشگاه");
+  const secondOrder = await request("/api/v1/public/orders", {
+    method: "POST",
+    body: {
+      storeSlug: "phone-club",
+      customer: { phone: "٠٩١٢١١١٢٢٢٢" },
+      items: [{ fruitId: "banana", grams: 500 }],
+      containerId: "classic",
+    },
+  });
+  assert.equal(secondOrder.response.status, 201);
+  assert.equal(secondOrder.data.customer.phone, "09121112222");
   const club = await request("/api/v1/stores/" + store.data.id + "/customers", {
     jwt: token({ role: "store_admin", storeId: store.data.id }),
   });
   assert.equal(club.response.status, 200);
   assert.equal(club.data.length, 1);
   assert.equal(club.data[0].phone, "09121112222");
-  assert.equal(club.data[0].orderCount, 1);
+  assert.equal(club.data[0].orderCount, 2);
 });
