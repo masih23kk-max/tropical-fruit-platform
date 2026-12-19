@@ -236,9 +236,8 @@ app.post("/api/v1/orders", authenticate, async (req,res)=>{
  const storeExists=database.isEnabled() ? await database.findStore(storeId) : stores.has(storeId);
  if(!storeExists)return error(res,404,"فروشگاه یافت نشد");
  if(req.auth.role!=="owner_admin" && (req.auth.role!=="store_admin" || req.auth.storeId!==storeId))return error(res,403,"دسترسی ثبت سفارش در این فروشگاه مجاز نیست");
- if(!customer||typeof customer.name!=="string"||typeof customer.phone!=="string")return error(res,400,"اطلاعات مشتری ناقص است");
- const customerName=customer.name.trim(), customerPhone=customer.phone.trim();
- if(customerName.length<2||customerName.length>120)return error(res,400,"نام مشتری باید بین ۲ تا ۱۲۰ کاراکتر باشد");
+ if(!customer||typeof customer.phone!=="string")return error(res,400,"شماره تماس مشتری الزامی است");
+ const customerName=typeof customer.name==="string"&&customer.name.trim().length?customer.name.trim().slice(0,120):"عضو باشگاه", customerPhone=customer.phone.trim();
  if(customerPhone.length<7||customerPhone.length>30||!/^[0-9۰-۹٠-٩+()\-\s]+$/.test(customerPhone))return error(res,400,"شماره تماس مشتری معتبر نیست");
  if(!Array.isArray(decorationIds)||decorationIds.length>10||new Set(decorationIds).size!==decorationIds.length)return error(res,400,"فهرست تزئینات معتبر نیست یا شامل گزینه تکراری است");
  if(typeof note!=="string"||note.length>500)return error(res,400,"یادداشت سفارش حداکثر ۵۰۰ کاراکتر است");
