@@ -638,7 +638,7 @@ test("public order endpoint rejects invalid store slug and invalid order details
 
   const invalidCustomer = await request("/api/v1/public/orders", {
     method: "POST",
-    body: { storeSlug: "qr-store", customer: { name: "A", phone: "09120000000" }, items: [{ fruitId: "banana", grams: 100 }], containerId: "classic" },
+    body: { storeSlug: "qr-store", customer: { phone: "phone-invalid" }, items: [{ fruitId: "banana", grams: 100 }], containerId: "classic" },
   });
   assert.equal(invalidCustomer.response.status, 400);
 });
