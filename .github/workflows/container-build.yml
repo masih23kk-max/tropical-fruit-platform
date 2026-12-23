@@ -1,0 +1,53 @@
+name: Container build validation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feat/tropical-modern-ui-mvp
+      - chore/deployment-ready-container-stack
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable CI environment
+        run: |
+          cp .env.production.example .env
+          sed -i -e 's/REPLACE_WITH_RANDOM_POSTGRES_ADMIN_PASSWORD/ci-only-admin-password-123456789/g' -e 's/REPLACE_WITH_RANDOM_APP_DATABASE_PASSWORD/ci-only-app-password-123456789/g' -e 's/REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARACTERS/ci-only-jwt-secret-012345678901234567890123/g' -e 's/REPLACE_WITH_UNIQUE_PASSWORD_AT_LEAST_12_CHARACTERS/ci-only-owner-password-123/g' -e 's/owner@your-domain.example/owner@test.invalid/g' -e 's/your-domain.example/test.invalid/g' .env
+          chmod 600 .env
+          bash -n 07-DEPLOYMENT/Container/preflight.sh
+
+      - name: Validate deployment preflight
+        run: bash 07-DEPLOYMENT/Container/preflight.sh
+
+      - name: Build backend image
+        run: docker build --file 02-BACKEND/Dockerfile --tag tropical-modern-api:ci .
+
+      - name: Build frontend image
+        run: docker build --file 01-FRONTEND/Dockerfile --tag tropical-modern-web:ci .
+
+      - name: Package clean source archive
+        run: |
+          git archive --format=zip --prefix=tropical-fruit-platform/ HEAD -o tropical-fruit-platform.zip
+          unzip -t tropical-fruit-platform.zip
+
+      - name: Upload source archive for handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: tropical-fruit-platform-${{ github.sha }}
+          path: tropical-fruit-platform.zip
+          if-no-files-found: error
+          retention-days: 30

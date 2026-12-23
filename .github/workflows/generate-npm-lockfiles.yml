@@ -1,0 +1,42 @@
+name: Generate npm lockfiles
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: npm-lockfiles-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/chore/deployment-ready-container-stack'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout deployment branch
+        uses: actions/checkout@v4
+        with:
+          ref: chore/deployment-ready-container-stack
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Generate backend lockfile
+        working-directory: 02-BACKEND
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Generate frontend lockfile
+        working-directory: 01-FRONTEND
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfiles if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 02-BACKEND/package-lock.json 01-FRONTEND/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfiles are already up to date."
+            exit 0
+          fi
+          git commit -m "chore: generate npm lockfiles for reproducible installs"
+          git push origin HEAD:chore/deployment-ready-container-stack

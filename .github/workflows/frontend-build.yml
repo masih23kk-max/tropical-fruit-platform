@@ -22,8 +22,15 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Install dependencies
         run: npm install
       - name: Type-check and build
         run: npm run build
+      - name: Upload static frontend for local visual testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: tropical-fruit-frontend-static
+          path: 01-FRONTEND/dist/
+          if-no-files-found: error
+          retention-days: 30

@@ -558,8 +558,9 @@ test("production startup configuration rejects unsafe or incomplete environment"
   assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_URL: "" }), /DATABASE_URL/);
   assert.throws(() => app.assertProductionConfiguration({ ...valid, JWT_SECRET: "short" }), /JWT_SECRET/);
   assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "*" }), /wildcard/);
-  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "https://shop.example/path" }), /valid HTTP\(S\) origins/);
-  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "https://shop.example/" }), /valid HTTP\(S\) origins/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "https://shop.example/path" }), /HTTPS origins/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "https://shop.example/" }), /HTTPS origins/);
+  assert.throws(() => app.assertProductionConfiguration({ ...valid, CORS_ORIGIN: "http://shop.example" }), /HTTPS origins/);
   assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_SSL: "sometimes" }), /DATABASE_SSL must be true or false/);
   assert.throws(() => app.assertProductionConfiguration({ ...valid, DATABASE_SSL: "false", DATABASE_SSL_CA_FILE: "/tmp/ca.pem" }), /requires DATABASE_SSL=true/);
 });
